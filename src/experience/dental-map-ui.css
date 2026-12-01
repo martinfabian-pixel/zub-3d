@@ -111,7 +111,7 @@
 @media (orientation: portrait) and (max-width: 700px) and (max-height: 780px),
        (orientation: portrait) and (min-width: 701px) and (max-width: 1000px) {
   #journey-stage[data-chapter="map"]:not([data-dental-atlas]) .journey-copy {
-    top: clamp(48px, 8.2vh, 67px) !important;
+    top: clamp(54px, 8.2vh, 67px) !important;
     width: 88% !important;
     display: flex;
     align-items: baseline;
