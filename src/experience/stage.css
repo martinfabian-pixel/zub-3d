@@ -162,12 +162,6 @@ h1 {
   margin: 0;
   text-wrap: pretty;
 }
-#journey-note {
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.45;
-  margin: 12px 0 0;
-}
 .primary-button {
   display: inline-flex;
   align-items: center;
@@ -409,7 +403,6 @@ dialog h2 { font-size: 26px; line-height: 1.2; margin: 16px 0; }
   #journey-step-number { font-size: 12px; margin-bottom: 13px; }
   h1 { font-size: var(--title-size); line-height: 1.035; margin-bottom: 13px; }
   #journey-description { font-size: 15px; line-height: 1.4; max-width: 219px; }
-  #journey-note { font-size: 11px; margin-top: 8px; max-width: 180px; }
   #journey-final-views { margin-top: 15px; }
   #journey-hero-explore {
     margin: 12px 6px 0 0;

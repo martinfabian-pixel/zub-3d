@@ -56,7 +56,7 @@ async function openClinic(context, view) {
   assert.equal(await picker.innerText(), finale ? 'Záverečný úsmev' : cleaning ? 'Celý chrup' : map ? 'Mapa chrupu' : 'Stavba zuba');
   if (finale) {
     assert.equal(first.progress, 1, 'The first visible frame is the settled final smile.');
-    assert.equal(await page.locator('#journey-step-number').innerText(), '08 / 08');
+    assert.equal(await page.locator('#journey-step-number').innerText(), '07 / 07');
     assert.equal(await page.locator('#journey-title').textContent(), 'Aj priestor medzi zubami patrí k čisteniu.');
     const state = await page.evaluate(() => window.__dentalExperience.report());
     assert.equal(state.crownMix, 1);
@@ -96,7 +96,7 @@ async function openClinic(context, view) {
     assert.equal(await page.locator('#dental-map-selected').inputValue(), '');
     assert.equal(await page.locator('#dental-map [data-map-fdi]:visible').count(), 28);
     assert.equal(await page.locator('#dental-map .dental-map-jaw:visible').count(), 2);
-    assert.equal(await page.locator('#journey-step-number').innerText(), '07 / 08');
+    assert.equal(await page.locator('#journey-step-number').innerText(), '06 / 07');
   } else {
     assert.equal(first.selected, 'pulp');
     const state = await page.evaluate(() => window.__dentalExperience.report().healthyAnatomy);
@@ -159,7 +159,9 @@ try {
     await detail.close();
   }
   const home = await context.newPage();
-  await home.goto(base.href, { waitUntil:'domcontentloaded' });
+  const homeUrl = new URL(base);
+  homeUrl.searchParams.set('qa','1');
+  await home.goto(homeUrl.href, { waitUntil:'domcontentloaded' });
   await home.locator('#journey-skip-intro').waitFor({ state:'visible', timeout:90000 });
   await home.locator('#journey-skip-intro').tap();
   await home.locator('body[data-journey-loading]').waitFor({state:'hidden',timeout:90000});
@@ -172,9 +174,28 @@ try {
   assert.equal(await options.isVisible(),false);
   assert.equal(await picker.evaluate(button=>button===document.activeElement),true);
   await picker.tap();
-  assert.equal(await options.getByRole('button').count(),8);
-  assert.equal(await options.getByRole('button',{name:'Čistenie',exact:true}).count(),0);
-  await home.keyboard.press('Escape');
+  assert.equal(await options.getByRole('button').count(),7);
+  for (const name of ['Povlak', 'Čistenie']) {
+    assert.equal(await options.getByRole('button',{name,exact:true}).count(),0);
+  }
+  await options.getByRole('button',{name:'Priestor',exact:true}).tap();
+  for (const [arrow, chapter, number] of [
+    [null,'space','05 / 07'],
+    ['next','map','06 / 07'],
+    ['previous','space','05 / 07'],
+  ]) {
+    if (arrow) await home.locator('#journey-mobile-'+arrow).tap();
+    await home.waitForFunction(id => {
+      const state=window.__dentalExperience.report();
+      return state.story.chapterId===id && state.renderProgress===state.storyProgress;
+    },chapter);
+    assert.equal(await home.locator('#journey-step-number').innerText(),number);
+    const state=await home.evaluate(()=>window.__dentalExperience.report().story);
+    assert.equal(state.plaque.visible,false);
+    assert.equal(state.brush.visible,false);
+  }
+  await home.locator('#journey-show-all').tap();
+  await home.locator('.full-arch-brushing-toggle').waitFor();
   await openInterdentalCleaning(home);
   await home.locator('.manual-cleaning-grip:not(:disabled)').waitFor({state:'visible',timeout:90000});
   await home.locator('.manual-cleaning-exit').click();

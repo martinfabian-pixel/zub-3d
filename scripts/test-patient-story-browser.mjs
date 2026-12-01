@@ -31,8 +31,8 @@ try {
     const beats = [
       [0, 900], [at('assembly'), 2300], [at('assembly'), 900], [at('hero'), 1800],
       [at('hero'), 650], [at('anatomy'), 2900], [at('anatomy'), 1300],
-      [at('space'), 2200], [at('space'), 700], [at('plaque'), 1100],
-      [at('plaque'), 500], [at('map'), 2600], [at('map'), 700], [1, 2400], [1, 1100],
+      [at('space'), 2200], [at('space'), 700],
+      [at('map'), 2600], [at('map'), 700], [1, 2400], [1, 1100],
     ];
     await recordBrowserInteraction(page, join(out, 'pribeh.mp4'), process.env.FFMPEG_PATH, () => page.evaluate(async beats => {
       const section = document.querySelector('#dental-journey').getBoundingClientRect();

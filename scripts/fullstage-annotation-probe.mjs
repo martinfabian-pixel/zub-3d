@@ -7,7 +7,6 @@ import { nativeJump, restingRaster } from './browser-camera-probes.mjs';
 const captions = {
   molar: 'Dolná ľavá šestka · zub 36',
   space: 'Medzizubný priestor',
-  plaque: 'Povlak',
   cleaned: 'Vyčistený povrch',
 };
 const chapters = {
@@ -16,7 +15,6 @@ const chapters = {
   dentition: [],
   anatomy: [],
   space: ['space'],
-  plaque: ['plaque'],
   map: [],
   closing: [],
 };
@@ -255,7 +253,7 @@ function inspectFrame(eligibleIds) {
       }
       return { bilateralStationErrorMm: best };
     }
-    if (id !== 'plaque' && id !== 'cleaned') return null;
+    if (id !== 'cleaned') return null;
     const guide = app.site.brush,
       line = guide.centerline;
     let closest = Infinity,
@@ -512,7 +510,7 @@ export async function auditAnnotations(page) {
             x.physicalFeature?.bilateralStationErrorMm <= 0.02,
           x.physicalFeature,
         );
-      if (x.id === 'plaque' || x.id === 'cleaned') {
+      if (x.id === 'cleaned') {
         const v = x.physicalFeature,
           film = v?.film;
         check(
@@ -520,15 +518,14 @@ export async function auditAnnotations(page) {
           film && film.localGapMetres <= 0.00002 && film.edgeWeight > 0.015,
           v,
         );
-        if (x.id === 'cleaned')
-          check(
-            `${name}: cleaned location is inside measured bristle reach`,
-            v &&
-              v.wireAxisDistanceMm <= v.freeBristleRadiusMm + 0.005 &&
-              v.wireArcMm > 0 &&
-              v.wireArcMm < v.tipMaxArcMm,
-            v,
-          );
+        check(
+          `${name}: cleaned location is inside measured bristle reach`,
+          v &&
+            v.wireAxisDistanceMm <= v.freeBristleRadiusMm + 0.005 &&
+            v.wireArcMm > 0 &&
+            v.wireArcMm < v.tipMaxArcMm,
+          v,
+        );
       }
     }
     if (visible.length === 2) {
@@ -578,8 +575,8 @@ export async function auditAnnotations(page) {
       offscreen.length > 0 && offscreen.every((p) => p.reason === 'offscreen' && p.forward && p.outside),
       offscreen,
     );
-    await go('plaque');
-    const base = await read('plaque', 'orbit-start');
+    await go('space');
+    const base = await read('space', 'orbit-start');
     // Keyboard orbit uses normal public UI, works on touch-capable test devices,
     // and does not pretend that an arbitrary screen drag always crosses a tooth.
     await page.locator('#journey-explore').click();
@@ -587,8 +584,8 @@ export async function auditAnnotations(page) {
     let observed = false;
     for (let turn = 1; turn <= 6 && !observed; turn++) {
       for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
-      const s = await read('plaque', `manual-orbit-${turn}`, true),
-        label = s.labels.find((x) => x.id === 'plaque');
+      const s = await read('space', `manual-orbit-${turn}`, true),
+        label = s.labels.find((x) => x.id === 'space');
       observed = !!(
         label?.inCanvas &&
         label.reason === 'occluded' &&
@@ -604,7 +601,7 @@ export async function auditAnnotations(page) {
       states
         .filter((s) => s.name.startsWith('manual-orbit'))
         .map((s) => {
-          const x = s.labels.find((x) => x.id === 'plaque');
+          const x = s.labels.find((x) => x.id === 'space');
           return { reason: x?.reason, visible: x?.on, hit: x?.firstHit, worldCm: x?.worldCm };
         }),
     );

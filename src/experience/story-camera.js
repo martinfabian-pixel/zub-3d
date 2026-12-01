@@ -134,11 +134,7 @@ export function createStoryCameraConfig(site, base, { finalView = 'smile', compa
     ['follow-proximal-wall', STORY_TIMING.teachingSite.followSurface, 'molarWall', spaceDirection, 5.25],
     ['first-contact', STORY_TIMING.teachingSite.reseat[1], 'space', spaceDirection, settings.spaceDistanceCm],
     ['space', spaceAt, 'space', spaceDirection, settings.spaceDistanceCm],
-    // The countershot is already settled before insertion. A matching
-    // pose after withdrawal keeps film, bristle contact and wiped track
-    // registered to the same screen pixels in either scroll direction.
-    ['plaque', STORY_TIMING.teachingSite.contactHold[0], 'cleaning', brushDirection, settings.cleaningDistanceCm],
-    ['plaque-hold', STORY_TIMING.map.lower[0], 'cleaning', brushDirection, settings.cleaningDistanceCm],
+    ['space-hold', STORY_TIMING.map.lower[0], 'space', spaceDirection, settings.spaceDistanceCm],
     ['return-opening', MathUtils.lerp(...STORY_TIMING.map.lower,.33), 'space', [.68,.29,1], 4.6],
     ['map-lower-first', STORY_TIMING.map.lower[1], 'mapLower', [.14,.12,1]],
     ['map-open', STORY_TIMING.map.hold[0], 'map', [0,0,1]],
@@ -151,9 +147,8 @@ export function createStoryCameraConfig(site, base, { finalView = 'smile', compa
     key, at, landmark, direction, distance,
     // Keep space above the lower row as the upper incisors rotate into view.
     targetOffset: landmark === 'mapLower' ? [0,.84,0] : undefined,
-    centerTarget: landmark === 'space' || landmark === 'cleaning' || landmark === 'molarWall',
+    centerTarget: landmark === 'space' || landmark === 'molarWall',
     framing: landmark === 'molarWall' ? 'space' : undefined,
-    minimumFitAspect: landmark === 'cleaning' ? .72 : undefined,
   })));
   // The final smile is a story beat, independent of the visitor's atlas mode.
   for (const [i,key] of ['final-smile','final-hold'].entries()) {
@@ -161,5 +156,12 @@ export function createStoryCameraConfig(site, base, { finalView = 'smile', compa
     if(crownsReady)frame.framing='final-smile';
     keyframes.push(frame);
   }
-  return { landmarks, camera };
+  // The optional brush keeps its own registered closer lens from entry to the
+  // cleaned result, while scrolling straight out of the space opens the map.
+  const cleaningFrame={landmark:'cleaning', direction:brushDirection, distance:settings.cleaningDistanceCm,
+    minimumFitAspect:.72, centerTarget:true};
+  const cleaningCamera={...base.camera,keyframes:[
+    {...cleaningFrame,key:'cleaning',at:0}, {...cleaningFrame,key:'cleaning-hold',at:1},
+  ]};
+  return { landmarks, camera, cleaningCamera };
 }

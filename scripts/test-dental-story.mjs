@@ -23,7 +23,7 @@ for (const [quadrant, location] of [[1, 'Horná pravá'], [2, 'Horná ľavá'], 
 }
 
 const eq = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} ≠ ${b}`);
-const ids = ['dentition', 'assembly', 'hero', 'anatomy', 'space', 'plaque', 'map', 'closing'];
+const ids = ['dentition', 'assembly', 'hero', 'anatomy', 'space', 'map', 'closing'];
 const visual = s => [s.sceneProgress, s.neighborsReveal, s.gapFocus, s.lowerReveal, s.upperReveal,
   s.assemblyReveal, s.locate36, s.toothExtraction, s.finaleReveal, s.assemblyCrownCoverage, s.finalCrownCoverage,
   s.mapLower, s.mapUpper, s.mapSite, s.plaqueDeposition, s.plaqueCoverage, s.cleaningProgress, { ...s.brushPose }];
@@ -34,7 +34,7 @@ const [returnStart, returnEnd] = STORY_TIMING.return;
 const [finalDissolveStart, finalDissolveEnd] = STORY_TIMING.finalCrowns;
 const [resultStart, resultEnd] = STORY_TIMING.result;
 assert.deepEqual(DENTAL_CHAPTERS.map(c => c.id), ids);
-assert.deepEqual(DENTAL_CHAPTERS.map(c => c.label), ['Celý chrup', 'Poloha šestky', 'Detail šestky', 'Stavba zuba', 'Priestor', 'Povlak', 'Mapa chrupu', 'Záverečný úsmev']);
+assert.deepEqual(DENTAL_CHAPTERS.map(c => c.label), ['Celý chrup', 'Poloha šestky', 'Detail šestky', 'Stavba zuba', 'Priestor', 'Mapa chrupu', 'Záverečný úsmev']);
 for (const [i, c] of DENTAL_CHAPTERS.entries()) {
   assert.strictEqual(getDentalChapter(c.start), c);
   assert.strictEqual(getDentalChapter(c.at), c);
@@ -75,7 +75,7 @@ for (const p of samples) {
   const s = sampleDentalStory(p);
   const demo = sampleInterdentalCleaning(p);
   assert.equal(s.brushVisibility, 0, 'Story scrolling never starts a cleaning demonstration');
-  assert.equal(s.cleaningProgress, 0, 'Scrolling leaves the plaque untouched');
+  assert.deepEqual([s.plaqueVisibility,s.plaqueDeposition,s.cleaningProgress], [0,0,0], 'Only the optional cleaning lesson has disclosed plaque');
   assert.equal(s.resultVisibility, 0, 'Only the optional demonstration has a cleaning result');
   assert.equal(demo.chapter, INTERDENTAL_CLEANING);
   assert.deepEqual([demo.toothExtraction,demo.mapLower,demo.mapUpper,demo.plaqueVisibility], [0,0,0,1]);
@@ -146,12 +146,12 @@ assert.equal(space.chapterId, 'space');
 assert.equal(space.neighborsReveal, 1);
 assert.equal(space.gapFocus, 1);
 assert.equal(space.plaqueDeposition, 0);
-assert.equal(sampleDentalStory(chapter('plaque').end).chapterId, 'map');
+assert.equal(sampleDentalStory(chapter('space').end).chapterId, 'map');
 const clean = sampleInterdentalCleaning((resultStart + resultEnd) / 2);
 assert.equal(clean.plaqueCoverage, 0, 'Depicted reachable subset has been swept');
 assert.equal(clean.plaqueDeposition, 1, 'Unreached spatial patches can remain; do not globally fade plaque');
-const reducedPlaque = sampleReducedDentalStory(chapter('plaque').start), reducedAnatomy = sampleReducedDentalStory(chapter('anatomy').start);
-assert.equal(reducedPlaque.plaqueDeposition, 1);
+const reducedSpace = sampleReducedDentalStory(chapter('space').start), reducedAnatomy = sampleReducedDentalStory(chapter('anatomy').start);
+assert.equal(reducedSpace.plaqueDeposition, 0);
 assert.equal(reducedAnatomy.sceneProgress, chapter('anatomy').reducedAt); assert.equal(reducedAnatomy.cleaningProgress, 0);
 const heldBrush = sampleInterdentalCleaning(INTERDENTAL_CLEANING.reducedAt);
 assert.equal(heldBrush.brushVisibility, 1); assert.ok(heldBrush.brushInsertion > .6);
@@ -235,8 +235,8 @@ anatomyController.scrub(3);
 assert.equal(atLayer(closingAt, 1400).amount, 3, 'The full range remains usable on the closing beat');
 const almostClosed = atLayer((closingAt + STORY_TIMING.anatomy.close[1]) / 2, 1410);
 assert.ok(almostClosed.cut > 0 && almostClosed.cut < 1, 'Scroll can still close a manually reopened section');
-const afterChapter = atLayer(chapter('plaque').at, 1500);
+const afterChapter = atLayer(chapter('space').at, 1500);
 assert.deepEqual([afterChapter.amount, afterChapter.cut, afterChapter.highlight, afterChapter.manual], [0, 0, null, false]);
 assert.equal(atLayer(anatomyAt, 1510).manual, false, 'A direct return reconstructs the guided section');
 
-console.log('Dental story: eight chapters, optional cleaning clock, reversible occlusal map, anatomy layers and opening/closing smiles passed.');
+console.log('Dental story: seven chapters, optional cleaning clock, reversible occlusal map, anatomy layers and opening/closing smiles passed.');

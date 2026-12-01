@@ -14,7 +14,7 @@ export async function openInterdentalCleaning(page) {
   await page.locator('.manual-cleaning-grip:not(:disabled)').waitFor({state:'visible'});
 }
 
-const plaqueAt = DENTAL_CHAPTERS.find(chapter=>chapter.id==='plaque').at;
+const spaceAt = DENTAL_CHAPTERS.find(chapter=>chapter.id==='space').at;
 const mapIndex = DENTAL_CHAPTERS.findIndex(chapter=>chapter.id==='map');
 const mapAt = DENTAL_CHAPTERS[mapIndex].at;
 const waitForMapNavigation = page => page.waitForFunction(at => {
@@ -198,7 +198,7 @@ export async function desktopInputSequence(page,go) {
   await wheelOnCanvas(page,-145);await snap('freeWheel');
   await nativeJump(page,.20);await snap('freeNativeJump');
   const continueTrace=await traceHandover(page,()=>page.locator('#journey-explore').click());await snap('continued');
-  await go(plaqueAt+.000123);await mouseDrag(page,75,-42);await page.locator('#journey-zoom-in').click();await page.waitForTimeout(190);await snap('beforeResize');
+  await go(spaceAt+.000123);await mouseDrag(page,75,-42);await page.locator('#journey-zoom-in').click();await page.waitForTimeout(190);await snap('beforeResize');
   await page.setViewportSize({width:1073,height:811});await page.waitForTimeout(240);await snap('afterResize');
   await page.setViewportSize(initialViewport);await page.waitForTimeout(240);
   const chapterTrace=await traceHandover(page,()=>page.locator('.journey-step').nth(mapIndex).click());

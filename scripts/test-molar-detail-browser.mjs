@@ -106,10 +106,12 @@ try{
       assert.ok(angular(before.quat,turned.quat)>.2,'The partially cut tooth can be examined from the side');
       assert.equal((await read()).healthyAnatomy.amount,partial.healthyAnatomy.amount);
       for(const at of [.53,.56,.581,.60,STORY_TIMING.teachingSite.followSurface,STORY_TIMING.teachingSite.reseat[1],
-        stage('space'),STORY_TIMING.teachingSite.contactHold[0],stage('plaque')])await seek(at);
-      const film=await read();
-      assert.equal(film.story.brush.visible,false);
-      assert.ok(film.story.plaque.visible&&film.story.plaqueDeposition>.99);
+        stage('space')])await seek(at);
+      const contact=await read();
+      assert.equal(contact.story.chapterId,'space');
+      assert.equal(contact.story.brush.visible,false);
+      assert.equal(contact.story.plaque.visible,false);
+      assert.equal(contact.story.plaqueDeposition,0);
       await seek(stage('map'));
       const map=await read();
       assert.equal(map.map.active,true);
@@ -117,6 +119,8 @@ try{
       assert.equal(map.story.cleaningProgress,0);
       await seek(1);
       await openInterdentalCleaning(page);
+      const film=await read();
+      assert.ok(film.story.plaque.visible&&film.story.plaque.deposition>.99);
       await page.locator('.manual-cleaning-play').click();
       await page.waitForFunction(()=>window.__dentalExperience.report().story.brush.bentFilaments>0);
 

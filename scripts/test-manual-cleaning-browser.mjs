@@ -28,7 +28,7 @@ try {
       await page.goto(new URL('?qa=1',url).href);
       await enterStory(page);
       await wait(()=>window.__dentalExperience?.report().assetsReady);
-      assert.equal(await page.locator('.journey-step').count(),8);
+      assert.equal(await page.locator('.journey-step').count(),7);
       await page.locator('.full-arch-brushing-toggle').click();
       const regular=page.locator('.full-arch-brushing-regular'),interdental=page.locator('.full-arch-brushing-interdental');
       assert.ok(await regular.isVisible() && await interdental.isVisible(),'Both brushes are available in the same chooser');
@@ -68,6 +68,9 @@ try {
       assert.ok(await page.locator('#cleaning-window-caption').isVisible(),'The window explains the transparent part of tooth 37');
       let s=await state();
       assert.equal(s.manualCleaning.phase,'ready');
+      assert.ok(s.story.plaque.visible && s.story.plaque.deposition > .99);
+      assert.deepEqual(s.story.plaque.patches.map(patch=>patch.fdi).sort(),[36,37]);
+      assert.ok(s.story.plaque.patches.every(patch=>patch.triangles>0 && patch.maxRegistrationErrorMm<=.04));
       assert.ok(s.cleaningWindow.enabled,'A released toggle remains on when entering manual cleaning');
       await assertRegisteredWindow();
       assert.equal(s.manualCleaning.cleaningProgress,0);

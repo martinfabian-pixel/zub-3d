@@ -81,8 +81,8 @@ function evaluate(progress, reduced, out, sceneLimit=1, mode='story') {
   const fade = (resultEnd-resultStart)*.25;
   out.resultVisibility = cleaning ? smooth(resultStart,resultStart+fade,raw) * (1-smooth(resultEnd-fade,resultEnd,raw)) : 0;
   out.finalSmile = ramp(timing.finalCopy,p);
-  out.plaqueDeposition = ramp(story.deposition, p);
-  out.plaqueVisibility = 1 - ramp(story.plaqueExit, p);
+  out.plaqueDeposition = cleaning ? 1 : 0;
+  out.plaqueVisibility = out.plaqueDeposition;
   const pose = out.brushPose ?? (out.brushPose = {});
   out.cleaningProgress = sampleBrush(cleaning ? raw : 0, pose);
   // Remaining fraction in the reachable subset only; NOT the full biofilm's

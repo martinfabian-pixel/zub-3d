@@ -10,8 +10,8 @@ export async function recordMolarTransition(page, output, ffmpeg) {
   const site = id => DENTAL_CHAPTERS.find(chapter => chapter.id === id).at;
   const beats = [
     { seconds: .65, at: site('hero') }, { seconds: 3, at: site('anatomy') },
-    { seconds: .8, at: site('anatomy') }, { seconds: 4.3, at: site('plaque') },
-    { seconds: .65, at: site('plaque') }, { seconds: 4.3, at: site('map') },
+    { seconds: .8, at: site('anatomy') }, { seconds: 4.3, at: site('space') },
+    { seconds: .65, at: site('space') }, { seconds: 4.3, at: site('map') },
     { seconds: .8, at: site('map') },
   ];
   return recordBrowserInteraction(page, output, ffmpeg, () => page.evaluate(async beats => {

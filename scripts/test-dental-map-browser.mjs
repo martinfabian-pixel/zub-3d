@@ -13,7 +13,7 @@ const review = process.env.DENTAL_STORY_REVIEW_DIR;
 const webkitRun = process.env.DENTAL_MAP_WEBKIT === '1';
 const browser = webkitRun ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
 const map = STORY_TIMING.map;
-const plaqueAt = DENTAL_CHAPTERS.find(chapter=>chapter.id==='plaque').at;
+const spaceAt = DENTAL_CHAPTERS.find(chapter=>chapter.id==='space').at;
 const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
 
 async function settleAt(page, progress) {
@@ -234,10 +234,10 @@ async function scrub(page, from, to, duration) {
 }
 
 async function recordMapDetail(page, target) {
-  await settleAt(page, plaqueAt);
-  await recordBrowserInteraction(page,join(review,'od-povlaku-k-usmevu.mp4'),process.env.FFMPEG_PATH,async()=>{
+  await settleAt(page, spaceAt);
+  await recordBrowserInteraction(page,join(review,'od-medzery-k-usmevu.mp4'),process.env.FFMPEG_PATH,async()=>{
     await page.waitForTimeout(500);
-    await scrub(page,plaqueAt,map.lower[1],2600);
+    await scrub(page,spaceAt,map.lower[1],2600);
     await page.waitForTimeout(350);
     await scrub(page,map.lower[1],map.at,1250);
     await page.waitForTimeout(1500);
@@ -266,7 +266,7 @@ async function reviewMap(mobile) {
     await page.goto(link.href);
     await enterStory(page);
     await page.locator('.dental-map-labels g[data-map-fdi="36"] text').waitFor({state:'visible'});
-    assert.equal(await page.locator('#journey-step-number').innerText(), '07 / 08');
+    assert.equal(await page.locator('#journey-step-number').innerText(), '06 / 07');
     assert.equal((await page.locator('#journey-chapter-picker').innerText()).trim(), 'Mapa chrupu');
     assert.equal(await page.locator('#dental-map-selected').inputValue(), '');
     assert.equal(await page.evaluate(()=>window.__dentalExperience.report().map.selectedFdi),null);
@@ -323,10 +323,12 @@ async function reviewMap(mobile) {
     await checkDetail(page,23);
 
     const halfLower = (map.lower[0]+map.upper[0])*.5;
-    await settleAt(page, plaqueAt);
+    await settleAt(page, spaceAt);
     await page.locator('.dental-map-labels').waitFor({state:'hidden'});
     const before = await page.evaluate(() => window.__dentalExperience.report().story);
-    assert.equal(before.chapterId,'plaque');
+    assert.equal(before.chapterId,'space');
+    assert.equal(before.plaque.visible,false);
+    assert.equal(before.plaqueDeposition,0);
     assert.equal(before.brushPose.visibility,0);
     assert.equal(before.cleaningProgress,0);
     await settleAt(page,halfLower);
@@ -338,7 +340,7 @@ async function reviewMap(mobile) {
     await settleAt(page,map.at);
     assert.equal(await page.locator('#dental-map-selected').inputValue(),'');
     await settleAt(page,1);
-    assert.equal(await page.locator('#journey-step-number').innerText(),'08 / 08');
+    assert.equal(await page.locator('#journey-step-number').innerText(),'07 / 07');
     await page.locator('.full-arch-brushing-toggle').waitFor();
     await settleAt(page,halfLower);
     const inward = await measure(page);

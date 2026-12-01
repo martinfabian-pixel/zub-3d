@@ -52,7 +52,7 @@ export async function measureSharedStage(page) {
       for(const [name,id] of [['cusp',mostCrown],['root apex',mostRoot]]){host.getVertexPosition(id,point).applyMatrix4(host.matrixWorld);sample(name);}
     } else if(chapter==='space'){
       point.fromArray(app.site.tightestGapFocusWorldCm);sample('36/37 contact');
-    } else if(chapter==='plaque'){
+    } else if(cleaning?.phase==='ready'){
       for(const patch of app.site.plaque.patches){
         const m=app.arch.teeth.get(patch.fdi).mesh;
         const eligible=patch.edgeWeight.map((w,i)=>w>.65&&patch.pathDistanceMm[i]<.65?i:-1).filter(i=>i>=0);
@@ -103,7 +103,7 @@ export async function measureSharedStage(page) {
         sceneColorToken:getComputedStyle(document.querySelector('#journey-stage')).getPropertyValue('--scene-bg').trim().toLowerCase(),
         canvasColor:getComputedStyle(element).backgroundColor},
       controls:{heroVisible:visible(document.querySelector('#journey-hero-explore')),finalVisible:visible(final),
-        finalInCopy:Boolean(final?.closest('.journey-copy')),noteVisible:visible(document.querySelector('#journey-note'))},
+        finalInCopy:Boolean(final?.closest('.journey-copy'))},
       framing:{projectedFocus:[(target.x+1)*.5,(1-target.y)*.5],requested:[pose.screenX,pose.screenY],view:camera.view&&{...camera.view}},
       textRanges:ranges,hit,blockedControls:[...new Set(blocked)],unclippedCopy:ranges.length>0&&ranges.every(inViewport),
       protected:{sampleCount:subjects.length,covered:subjects.filter(p=>p.covers.length).slice(0,3),clipped:subjects.filter(p=>p.clipped).length,region},
@@ -130,7 +130,7 @@ export async function readWebGLPixels(page,{ png=false }={}) {
 /** Sample the copy compositing during native scrolling in both directions.
  * The heading remains semantic HTML throughout; no helper sets its styles. */
 export async function sampleCopyTransition(page) {
-  const boundary = DENTAL_CHAPTERS.find(chapter=>chapter.id==='plaque').start;
+  const boundary = DENTAL_CHAPTERS.find(chapter=>chapter.id==='map').start;
   const requested = [-.027,-.016,-.008,-.003,0,.003,.009,.015,.024].map(offset=>boundary+offset);
   return page.evaluate(async requested=>{
     const section=document.querySelector('#dental-journey'),stage=document.querySelector('#journey-stage');

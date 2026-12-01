@@ -149,7 +149,7 @@
   transform: none !important;
 }
 
-#journey-stage[data-dental-atlas="detail"] :is(#journey-step-number, #journey-title, #journey-description, #journey-note) {
+#journey-stage[data-dental-atlas="detail"] :is(#journey-step-number, #journey-title, #journey-description) {
   display: none;
 }
 

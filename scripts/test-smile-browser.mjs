@@ -14,7 +14,7 @@ const results=[];
 const atlasIndex=DENTAL_CHAPTERS.findIndex(chapter=>chapter.id==='dentition');
 const atlasAt=DENTAL_CHAPTERS[atlasIndex].at;
 const [atlasChapter,assemblyChapter,heroChapter]=DENTAL_CHAPTERS;
-const plaqueAt=DENTAL_CHAPTERS.find(chapter=>chapter.id==='plaque').at;
+const spaceAt=DENTAL_CHAPTERS.find(chapter=>chapter.id==='space').at;
 const [dissolveFrom,dissolveTo]=STORY_TIMING.assemblyCrowns;
 const dissolveAt=fraction=>dissolveFrom+(dissolveTo-dissolveFrom)*fraction;
 const seatedAt=assemblyChapter.at;
@@ -30,7 +30,7 @@ try {
   await enterStory(page);
   await page.waitForFunction(()=>window.__dentalExperience?.report().assetsReady,null,{timeout:90000});
   await page.locator('#journey-startup').waitFor({state:'hidden'});
-  assert.equal(await page.locator('#journey-step-number').innerText(),'01 / 08');
+  assert.equal(await page.locator('#journey-step-number').innerText(),'01 / 07');
   assert.equal(await page.evaluate(()=>window.__dentalExperience.report().story.chapterId),'dentition');
   assert.equal(await page.locator('#journey-title').innerText(),'Celý chrup.');
   assert.equal(await page.locator('#journey-hero-explore').isVisible(),false);
@@ -115,7 +115,7 @@ try {
    if(mobile)await button.tap();else await button.click();
    await page.waitForFunction(({id,at})=>{const r=window.__dentalExperience.report();
     return r.story.chapterId===id&&Math.abs(r.progress-at)<.002&&Math.abs(r.renderProgress-r.storyProgress)<.00002;},chapter);
-   assert.equal(await page.locator('#journey-step-number').innerText(),`0${index} / 08`);
+   assert.equal(await page.locator('#journey-step-number').innerText(),`0${index} / 07`);
   }
 
   await seek(seatedAt);
@@ -175,7 +175,7 @@ try {
   assert.equal(reversed.backingVisible,false);
   for(let i=0;i<reversed.matrices.length;i++) for(let j=0;j<16;j++)
    assert.ok(Math.abs(reversed.matrices[i][j]-lifted.matrices[i][j])<1e-5,'Reverse restores the same approach transforms');
-  await seek(plaqueAt);
+  await seek(spaceAt);
   const beforeDrag=await page.evaluate(()=>window.__dentalExperience.report().view.desiredYaw);
   if(mobile)await touchDrag(context,page,60,0);else await mouseDrag(page,60,20);
   const afterDrag=await page.evaluate(()=>window.__dentalExperience.report().view.desiredYaw);
@@ -189,7 +189,7 @@ try {
   await page.locator('#journey-explore').click();await page.waitForTimeout(700);
   assert.equal(await page.evaluate(()=>window.__dentalExperience.report().exploring),false);
   await page.setViewportSize({width:height,height:width});await page.waitForTimeout(500);
-  assert.ok(Math.abs((await page.evaluate(()=>window.__dentalExperience.report().progress))-plaqueAt)<.01);
+  assert.ok(Math.abs((await page.evaluate(()=>window.__dentalExperience.report().progress))-spaceAt)<.01);
   await navigateTo('.journey-step:first-child',atlasChapter,1);
   expectMeshes(await readState(),28,0);
   await navigateTo('#journey-mobile-next',assemblyChapter,2);

@@ -39,7 +39,7 @@
   font-size: 11px;
   pointer-events: auto;
 }
-#journey-stage[data-full-brushing] :is(#journey-title, #journey-description, #journey-note, #journey-final-views, .journey-dock) {
+#journey-stage[data-full-brushing] :is(#journey-title, #journey-description, #journey-final-views, .journey-dock) {
   display: none;
 }
 #journey-stage[data-full-brushing] #journey-canvas { cursor: default; }

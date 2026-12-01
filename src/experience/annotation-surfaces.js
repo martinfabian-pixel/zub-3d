@@ -53,18 +53,6 @@ export function createSurfaceAnchors(site, arch, compact) {
   const entrySide=swept.patchBoundary.reduce((a,b)=>a.arcMm<b.arcMm?a:b);
   const cleaned=bindLocal(host(36),new Vector3().fromArray(swept.localMetres)
     .lerp(new Vector3().fromArray(entrySide.localMetres),.72));
-  const patch=site.plaque.patches.find(p=>p.fdi===36);
-  // A measured vertex in the coating, on its visible distobuccal extension.
-  // Choose it by its source film support and position along the surveyed
-  // entry, before any viewing direction or screen coordinates are known.
-  let best=-Infinity,filmPoint;
-  for(let i=0;i<patch.edgeWeight.length;i++) {
-    if(patch.edgeWeight[i]<.30)continue;
-    const score=patch.edgeWeight[i]-.18*Math.abs(patch.nearestArcMm[i]-4.05);
-    if(score>best){best=score;filmPoint=new Vector3().fromArray(patch.positions,3*i);}
-  }
-  if(!filmPoint)throw new Error('No marked film support for a plaque annotation.');
-  const plaque=bindLocal(host(36),filmPoint);
   const contact=site.brush.centerline.reduce((x,y)=>Math.abs(x.arcLengthMm-3.35)<Math.abs(y.arcLengthMm-3.35)?x:y);
   const walls=compact?contact.contactsMobile:contact.contacts;
   const terms=[36,37].map(fdi=>{
@@ -74,7 +62,7 @@ export function createSurfaceAnchors(site, arch, compact) {
     const local=new Vector3().fromArray(wall.nearestWorld).applyMatrix4(world.invert());
     return bindLocal(mesh,local);
   });
-  return {space:{terms,weights:[.5,.5]},plaque,cleaned};
+  return {space:{terms,weights:[.5,.5]},cleaned};
 }
 
 function termWorld(term,arch,out) {

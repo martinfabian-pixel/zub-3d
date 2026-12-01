@@ -1,4 +1,5 @@
 const range = (a, b) => Object.freeze([a, b]);
+const seatedSpace = .680;
 
 // The optional brush demonstration has its own playback clock. Its camera
 // stays at the registered plaque landmark throughout the entire stroke.
@@ -23,7 +24,6 @@ export const STORY_TIMING = Object.freeze({
     returnNeighbors: range(.596, .651),
     reseat: range(.590, .655),
     followSurface: .626,
-    contactHold: range(.733, .780),
   }),
   heroHold: range(.364, .412),
   anatomy: Object.freeze({
@@ -34,20 +34,20 @@ export const STORY_TIMING = Object.freeze({
   }),
   result: range(.854, .868),
   resultAt: .861,
-  return: range(.780, .884),
+  return: range(.690, .884),
   map: Object.freeze({
-    lower: range(.780, .851),
-    upper: range(.817, .884),
+    lower: range(.690, .822),
+    upper: range(.759, .884),
     hold: range(.884, .958),
     close: range(.958, .993),
     at: .920,
   }),
-  finalClosure: range(.813, .851),
-  finalCrowns: range(.808, .865),
+  finalClosure: range(.752, .822),
+  finalCrowns: range(.742, .849),
   finalHold: range(.993, 1),
   finalCopy: range(.958, .993),
   manualAt: brushProgress(.62),
-  manualCamera: .765,
+  manualCamera: seatedSpace,
 });
 
 const chapter = (id, label, start, end, at, reducedAt, titleLines, text, extra = {}) => Object.freeze({
@@ -92,16 +92,10 @@ export const DENTAL_CHAPTERS = Object.freeze([
     'Posuvníkom postupne odkryjete vrstvy šestky.', {
       education: 'Ilustračný model zdravej dolnej stoličky ukazuje sklovinu, dentín, zubnú dreň a koreňové kanáliky.',
     }),
-  chapter('space', 'Priestor', .59, .69, .680, .680,
+  chapter('space', 'Priestor', .59, STORY_TIMING.map.lower[0], seatedSpace, seatedSpace,
     ['Kde je medzera', 'medzi zubami?'],
     'Priestor medzi dolnou ľavou šestkou a sedmičkou.', {
       education: 'Medzi dolnou šestkou a sedmičkou sa pri krčkoch zubov otvára medzizubný priestor.',
-    }),
-  chapter('plaque', 'Povlak', .69, STORY_TIMING.map.lower[0], STORY_TIMING.manualCamera, STORY_TIMING.manualCamera,
-    ['Nenápadný', 'povlak.'],
-    'Na povrchu medzi zubami sa môže hromadiť povlak.', {
-      note: 'Farebne zvýraznený pre názornosť.',
-      education: 'Baktérie v povlaku vytvárajú z cukrov kyseliny, ktoré môžu postupne poškodzovať sklovinu. Farba zvýrazňuje tenkú vrstvu povlaku.',
     }),
   chapter('map', 'Mapa chrupu', STORY_TIMING.map.lower[0], STORY_TIMING.map.close[0],
     STORY_TIMING.map.at, STORY_TIMING.map.at, ['Mapa chrupu.'], ''),
@@ -115,9 +109,7 @@ export const DENTAL_STORY = Object.freeze({
   fdi: Object.freeze({ hero: 36, distalNeighbor: 37, neighbors: Object.freeze([35, 36, 37]) }),
   // Centimetres in the native arch frame: buccal clearance and an occlusal lift.
   extractionOffset: Object.freeze([1.07, .63, .47]),
-  gapFocus: range(.594, .680), gapRelease: STORY_TIMING.return,
-  deposition: range(.690, .765),
-  plaqueExit: range(STORY_TIMING.map.lower[0], .802),
+  gapFocus: range(.594, seatedSpace), gapRelease: STORY_TIMING.return,
   brush: Object.freeze({
     appear: brushRange(.48, .502), align: brushRange(.48, .515), enter: brushRange(.515, .56),
     work: brushRange(.56, .68), withdraw: brushRange(.68, .714), fade: brushRange(.708, .72),
@@ -128,5 +120,5 @@ export const DENTAL_STORY = Object.freeze({
       [.62, .70, 1], [.64, .35, 0], [.68, 1, 1], [.714, 0, 0],
     ].map(([at, travel, stroke]) => Object.freeze([brushProgress(at), travel, stroke]))),
   }),
-  lower: range(STORY_TIMING.map.lower[0], .832), upper: range(.813, .861), fullHold: STORY_TIMING.finalHold,
+  lower: range(STORY_TIMING.map.lower[0], .787), upper: range(.752, .841), fullHold: STORY_TIMING.finalHold,
 });

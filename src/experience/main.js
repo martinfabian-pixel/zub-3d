@@ -87,7 +87,7 @@ export function createExperience(configuration=experienceConfig) {
   const manualStart=makePathSample(),manualEnd=makePathSample();
   const manualPointA=new THREE.Vector3(),manualPointB=new THREE.Vector3(),manualGripPoint=new THREE.Vector3();
   let manual=null,manualPointer=null,manualClock=0,manualAxis={x:1,y:0,lengthSq:1};
-  let cleaningWindow,windowEnabled=false,windowChoice=null;
+  let cleaningWindow,cleaningTimeline,windowEnabled=false,windowChoice=null;
   let inspectionProgress=0,manualProgress=0,manualChapter=null,finalView='smile';
   const finalTimelines={};let smileWeight=1,finalViewTransition=null;
   let interiorRequested=false,interiorFdi=null,fullAnatomyWeight=0,fullAnatomyFrame=0,pendingFinalView=null;
@@ -313,7 +313,7 @@ export function createExperience(configuration=experienceConfig) {
     requestRender();
   }
   function manualCameraPose() {
-    const pose=rig.setProgress(STORY_TIMING.manualCamera,{reducedMotion:false,alternateWeight:0});
+    const pose=rig.setProgress(STORY_TIMING.manualCamera,{reducedMotion:false,timeline:cleaningTimeline});
     view.setStoryPose(pose);
     const radius=Math.max(1.1,pose.position.distanceTo(pose.target)*Math.tan(THREE.MathUtils.degToRad(config.camera.fov/2))*.68);
     lighting?.update(pose.target,radius);
@@ -989,7 +989,11 @@ export function createExperience(configuration=experienceConfig) {
     const landmarks={...arch.landmarks,smile:crownsReady?arch.landmarks.smile:arch.landmarks.full};
     for(const name of ['smile','anatomy']){
       const cameraConfig=createStoryCameraConfig(site,config,{finalView:name,compact:profile.compact,crownsReady});
-      finalTimelines[name]=createTimeline({landmarks:{...landmarks,...cameraConfig.landmarks},cameraOptions:cameraConfig.camera});
+      const cameraLandmarks={...landmarks,...cameraConfig.landmarks};
+      finalTimelines[name]=createTimeline({landmarks:cameraLandmarks,cameraOptions:cameraConfig.camera});
+      if(name==='smile'&&cameraConfig.cleaningCamera){
+        cleaningTimeline=createTimeline({landmarks:cameraLandmarks,cameraOptions:cameraConfig.cleaningCamera});
+      }
     }
     const previous=rig;
     rig=createJourneyCamera({timeline:finalTimelines.smile,alternateTimeline:finalTimelines.anatomy,config,camera:previous.camera,sampleOnly:true});

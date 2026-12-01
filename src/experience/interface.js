@@ -118,8 +118,6 @@ export function createInterface({config,section,stage,signal,navigate,navigation
       buttons.forEach((button,i)=>{if(i===index)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');});
       if(liveReady)byId('journey-stage-live').textContent='Kapitola '+(index+1)+' zo '+steps.length+'. '+copy.title;
       byId('journey-description').textContent=copy.text;
-      const note=step.id==='plaque'?step.note:'';
-      byId('journey-note').textContent=note;byId('journey-note').hidden=!note;
     }
     if(changedChapter||changedMode)byId('journey-education-current').textContent=cleaning?INTERDENTAL_CLEANING.education:step.education??step.text;
     // During a button journey, let a second press extend or reverse the
