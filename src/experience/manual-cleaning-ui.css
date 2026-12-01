@@ -1,27 +1,27 @@
-.manual-cleaning-launch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
-.manual-cleaning-launch[hidden] { display: none; }
-.cleaning-window-caption { flex-basis: 100%; max-width: 31ch; margin: 0; font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+.cleaning-window-caption { max-width: 32ch; margin: 9px 0 0; font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
 .cleaning-window-toggle { min-height: 44px; touch-action: manipulation; }
 .cleaning-window-toggle::before { content: '✓'; width: 1em; margin-right: .35em; visibility: hidden; }
 .cleaning-window-toggle[aria-pressed="true"]::before { visibility: visible; }
 .journey-copy .cleaning-window-toggle[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-.manual-cleaning-content { max-width: 340px; }
-.manual-cleaning-instruction {
+.manual-cleaning-content { max-width: 365px; }
+.manual-cleaning-exit { min-height: 36px; margin-bottom: 4px; padding: 0; }
+.manual-cleaning-exit:hover { text-decoration: underline; }
+#manual-cleaning-title {
   font-size: clamp(30px, 3.4vw, 48px);
   line-height: 1.06;
   letter-spacing: -.04em;
   font-weight: 700;
-  margin: 0 0 15px;
+  margin: 0 0 9px;
 }
-.manual-cleaning-note {
-  max-width: 250px;
+.manual-cleaning-instruction {
+  max-width: 33ch;
   color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.45;
   margin: 0;
 }
-.manual-cleaning-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 18px; }
-.manual-cleaning-actions .outline-button { min-height: 44px; }
+.manual-cleaning-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 14px; }
+.manual-cleaning-actions button { min-height: 44px; }
 
 /* Keep the stage open: only this small handle accepts pointer input. */
 .manual-cleaning-grip {
@@ -47,46 +47,27 @@
 
 /* The manual instruction replaces the chapter copy in the same stage. */
 #journey-stage[data-manual-cleaning="true"] .journey-copy { opacity: 1 !important; transform: none !important; }
-#journey-stage[data-manual-cleaning="true"] :is(#journey-title,#journey-description,#journey-instruction,#journey-note) { display: none !important; }
+#journey-stage[data-manual-cleaning="true"] .journey-copy > :not(.manual-cleaning-content) { display: none !important; }
 #journey-stage[data-manual-cleaning="true"] .journey-dock { visibility: hidden; pointer-events: none; }
 
 @media (max-width: 700px) {
-  .manual-cleaning-launch { margin-top: 12px; gap: 6px; }
-  .manual-cleaning-launch button { font-size: 11px; min-height: 44px; padding-inline: 12px; }
-  .manual-cleaning-instruction { font-size: 27px; line-height: 1.08; margin-bottom: 11px; }
-  .manual-cleaning-note { font-size: 12px; max-width: 215px; }
-  .manual-cleaning-actions { margin-top: 13px; gap: 7px; }
-  .manual-cleaning-actions .outline-button { font-size: 11px; padding: 0 12px; }
+  #journey-stage[data-manual-cleaning="true"] .journey-copy { width: 88% !important; }
+  #manual-cleaning-title { font-size: 28px; line-height: 1.08; }
+  .manual-cleaning-instruction { font-size: 13px; }
+  .manual-cleaning-actions { margin-top: 10px; }
+  .manual-cleaning-actions button { font-size: 12px; padding: 0 12px; }
 }
 @media (max-height: 650px) {
-  .manual-cleaning-instruction { font-size: 24px; }
-  .manual-cleaning-note { font-size: 11px; }
-  .manual-cleaning-actions { margin-top: 9px; }
+  #manual-cleaning-title { font-size: 24px; margin-bottom: 5px; }
+  .manual-cleaning-actions { margin-top: 7px; }
+  .manual-cleaning-exit { min-height: 32px; }
 }
-@media (max-width: 370px) {
-  .manual-cleaning-actions { width: 88vw; }
-}
-
-/* On short screens the explanation and both actions fit above the contact. */
-@media (max-width: 370px) and (max-height: 650px), (orientation: landscape) and (max-height: 500px) {
-  .journey-copy:has(.manual-cleaning-launch:not([hidden])) {
-    display: flex; flex-wrap: wrap; column-gap: 6px; align-items: center;
-  }
-  .journey-copy:has(.manual-cleaning-launch:not([hidden])) > :is(#journey-step-number,#journey-title,#journey-description) {
-    flex-basis: 100%; max-width: none;
-  }
-  .manual-cleaning-launch:not([hidden]) { display: contents; }
-  .manual-cleaning-launch .cleaning-window-caption { order: 1; max-width: none; margin-top: 4px; font-size: 11px; line-height: 1.3; }
-  .journey-copy:has(.manual-cleaning-launch:not([hidden])) :is(.manual-cleaning-start,.cleaning-window-toggle,.journey-finale-continue) {
-    order: 2; margin: 7px 0 0; min-height: 44px; padding-inline: 11px; font-size: 11px;
-  }
-}
-@media (max-width: 370px) and (max-height: 650px) {
-  .journey-copy:has(.manual-cleaning-launch:not([hidden])) { width: 88% !important; }
+@media (orientation: portrait) and (max-width: 370px) and (max-height: 670px) {
+  #journey-stage[data-manual-cleaning="true"] .journey-copy { top: max(54px, calc(48px + env(safe-area-inset-top))) !important; }
+  .manual-cleaning-actions { gap: 5px; }
+  .manual-cleaning-actions button { padding-inline: 8px; font-size: 11px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .journey-copy:has(.manual-cleaning-launch:not([hidden])) { top: 36% !important; width: 41% !important; }
-  .journey-copy:has(.manual-cleaning-launch:not([hidden])) #journey-step-number { margin-bottom: 3px; font-size: 11px; }
-  .journey-copy:has(.manual-cleaning-launch:not([hidden])) #journey-title { display: flex; flex-wrap: wrap; column-gap: .22em; margin-bottom: 5px; font-size: 25px; }
-  .journey-copy:has(.manual-cleaning-launch:not([hidden])) #journey-description { font-size: 13px; line-height: 1.3; }
+  #journey-stage[data-manual-cleaning="true"] .journey-copy { top: 55px !important; width: 41% !important; }
+  .manual-cleaning-actions button { font-size: 11px; padding-inline: 10px; }
 }

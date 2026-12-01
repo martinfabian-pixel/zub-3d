@@ -1,7 +1,7 @@
 import './manual-cleaning-ui.css';
 
 const INSTRUCTIONS = {
-  ready: 'Posuňte kefku medzi zuby.',
+  ready: 'Posuňte kefku medzi dolnú ľavú šestku a sedmičku.',
   insert: 'Jemne, bez násilia.',
   clean: 'Pohybujte kefkou tam a späť.',
   result: 'Povlak sa odstránil zo zasiahnutých plôch.',
@@ -9,14 +9,10 @@ const INSTRUCTIONS = {
 
 /** Screen-space controls for the existing scene. Only actual controls accept
  * pointer events; the moving grip is projected by the scene owner. */
-export function createManualCleaningUI({stage, onStart, onExit, onReset, onWindowToggle, onPointerStart, onPointerMove, onPointerEnd, onKey}) {
+export function createManualCleaningUI({stage, onExit, onReset, onAutoToggle, onWindowToggle, onPointerStart, onPointerMove, onPointerEnd, onKey}) {
   const doc=stage.ownerDocument, copy=stage.querySelector('.journey-copy');
   if(!copy) throw new Error('Manual cleaning needs the journey copy layer.');
   const abort=new AbortController(), signal=abort.signal;
-  const entry=doc.createElement('button');
-  entry.type='button';entry.className='primary-button manual-cleaning-start';
-  entry.textContent='Vyskúšať čistenie';entry.hidden=true;
-  const launch=doc.createElement('div');launch.className='manual-cleaning-launch';launch.hidden=true;
   const windowToggle=doc.createElement('button');
   windowToggle.type='button';windowToggle.className='outline-button cleaning-window-toggle';
   windowToggle.textContent='Nahliadnuť medzi zuby';windowToggle.setAttribute('aria-pressed','false');
@@ -26,19 +22,20 @@ export function createManualCleaningUI({stage, onStart, onExit, onReset, onWindo
   caption.id='cleaning-window-caption';caption.className='cleaning-window-caption';caption.hidden=true;
   caption.setAttribute('role','status');
   const windowExplanation='Časť sedmičky je v modeli priehľadná, aby ste videli štetinky medzi zubami.';
-  launch.append(entry,windowToggle,caption);
 
   const content=doc.createElement('div');content.className='manual-cleaning-content';content.hidden=true;
-  const instruction=doc.createElement('h2');instruction.id='manual-cleaning-instruction';
+  const heading=doc.createElement('h2');heading.id='manual-cleaning-title';heading.tabIndex=-1;
+  heading.textContent='Medzizubná kefka';
+  const instruction=doc.createElement('p');instruction.id='manual-cleaning-instruction';
   instruction.className='manual-cleaning-instruction';instruction.setAttribute('aria-live','polite');
-  const note=doc.createElement('p');note.id='manual-cleaning-note';note.className='manual-cleaning-note';
-  note.textContent='Ilustračná ukážka. Kefku zavádzajte jemne, bez násilia.';
   const actions=doc.createElement('div');actions.className='manual-cleaning-actions';
+  const play=doc.createElement('button');play.type='button';play.className='primary-button manual-cleaning-play';
+  play.textContent='Ukázať pohyb kefky';
   const repeat=doc.createElement('button');repeat.type='button';repeat.className='outline-button manual-cleaning-repeat';
   repeat.textContent='Zopakovať';repeat.hidden=true;
-  const exit=doc.createElement('button');exit.type='button';exit.className='primary-button manual-cleaning-exit';
-  exit.textContent='Pokračovať v príbehu';
-  actions.append(repeat,exit);content.append(instruction,note,actions);copy.append(launch,content);
+  const exit=doc.createElement('button');exit.type='button';exit.className='text-button manual-cleaning-exit';
+  exit.textContent='← Späť k chrupu';exit.setAttribute('aria-label','Späť k chrupu');
+  actions.append(play,repeat,windowToggle);content.append(exit,heading,instruction,actions,caption);copy.append(content);
 
   const grip=doc.createElement('button');grip.type='button';grip.className='manual-cleaning-grip';grip.hidden=true;
   grip.setAttribute('role','slider');grip.setAttribute('aria-label','Poloha medzizubnej kefky');
@@ -50,12 +47,12 @@ export function createManualCleaningUI({stage, onStart, onExit, onReset, onWindo
   stage.append(grip,help);
 
   let pointer=null, width=stage.clientWidth, height=stage.clientHeight;
-  let lastPhase, lastActive, lastVisible, lastEnabled, lastStarted, lastResult, lastNow, lastX, lastY, lastAngle;
+  let lastPhase, lastActive, lastAutomatic, lastStarted, lastResult, lastNow, lastX, lastY, lastAngle;
   let lastShowGrip, lastCanDrag;
   const originalLabel=copy.getAttribute('aria-labelledby');
   const observer=new ResizeObserver(entries=>{const r=entries[0]?.contentRect;if(r){width=r.width;height=r.height;}});
   observer.observe(stage);
-  entry.addEventListener('click',()=>onStart?.(),{signal});
+  play.addEventListener('click',()=>onAutoToggle?.(),{signal});
   exit.addEventListener('click',()=>onExit?.(),{signal});
   repeat.addEventListener('click',()=>onReset?.(),{signal});
   grip.addEventListener('pointerdown',event=>{
@@ -80,33 +77,32 @@ export function createManualCleaningUI({stage, onStart, onExit, onReset, onWindo
   },{signal});
 
   return {
-    update({chapterId,ready=true,active=false,windowAvailable=false,windowEnabled=false,phase='ready',started=false,gripX,gripY,position=0,canDrag=true,angle=0}) {
-      const visible=chapterId==='brush'&&!active;
-      if(lastVisible!==visible){entry.hidden=!visible;lastVisible=visible;}
-      const showLaunch=!active&&(visible||windowAvailable);
-      if(launch.hidden===showLaunch)launch.hidden=!showLaunch;
+    update({active=false,automatic=false,windowAvailable=false,windowEnabled=false,phase='ready',started=false,gripX,gripY,position=0,canDrag=true,angle=0}) {
       if(windowToggle.hidden===windowAvailable)windowToggle.hidden=!windowAvailable;
       const pressed=String(windowEnabled);
       if(windowToggle.getAttribute('aria-pressed')!==pressed){
         windowToggle.setAttribute('aria-pressed',pressed);
         caption.hidden=!windowEnabled;caption.textContent=windowEnabled?windowExplanation:'';
       }
-      if(lastEnabled!==ready){entry.disabled=!ready;lastEnabled=ready;}
       if(lastActive!==active){
-        if(active){actions.prepend(windowToggle);note.after(caption);}
-        else launch.append(windowToggle,caption);
         content.hidden=!active;stage.dataset.manualCleaning=String(active);
-        if(active)copy.setAttribute('aria-labelledby',instruction.id);
+        if(active){copy.setAttribute('aria-labelledby',heading.id);heading.focus({preventScroll:true});}
         else if(originalLabel)copy.setAttribute('aria-labelledby',originalLabel);
         else copy.removeAttribute('aria-labelledby');
         lastActive=active;
       }
-      if(note.hidden!==windowEnabled)note.hidden=windowEnabled;
-      const text=INSTRUCTIONS[phase]??INSTRUCTIONS.ready;
+      const text=automatic&&phase!=='result'?'Sledujte pohyb medzi šestkou a sedmičkou.':INSTRUCTIONS[phase]??INSTRUCTIONS.ready;
       if(lastPhase!==text){instruction.textContent=text;lastPhase=text;}
       const result=phase==='result';
-      if(lastResult!==result){repeat.hidden=!result;lastResult=result;}
-      const showGrip=active&&!result;
+      if(lastResult!==result||lastAutomatic!==automatic){
+        play.textContent=automatic?'Vyskúšať ručne':'Ukázať pohyb kefky';
+        const manualResult=result&&!automatic;
+        const focusReplay=manualResult&&doc.activeElement===play;
+        repeat.hidden=!manualResult;play.hidden=manualResult;
+        if(focusReplay)repeat.focus({preventScroll:true});
+        lastResult=result;lastAutomatic=automatic;
+      }
+      const showGrip=active&&!automatic&&!result;
       if(lastShowGrip!==showGrip){grip.hidden=!showGrip;lastShowGrip=showGrip;}
       if(lastCanDrag!==canDrag){grip.disabled=!canDrag;lastCanDrag=canDrag;}
       if(lastStarted!==started){grip.classList.toggle('has-moved',started);icon.textContent=started?'•••':'↔';lastStarted=started;}
@@ -124,7 +120,7 @@ export function createManualCleaningUI({stage, onStart, onExit, onReset, onWindo
       }
     },
     get grip(){return grip;},
-    dispose(){observer.disconnect();abort.abort();launch.remove();content.remove();grip.remove();help.remove();delete stage.dataset.manualCleaning;
+    dispose(){observer.disconnect();abort.abort();content.remove();grip.remove();help.remove();delete stage.dataset.manualCleaning;
       if(originalLabel)copy.setAttribute('aria-labelledby',originalLabel);else copy.removeAttribute('aria-labelledby');},
   };
 }

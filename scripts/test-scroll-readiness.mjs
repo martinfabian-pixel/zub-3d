@@ -4,7 +4,7 @@ import { DENTAL_CHAPTERS } from '../src/experience/story-config.js';
 
 const openingStop = 0;
 const studyStop = DENTAL_CHAPTERS.find(chapter => chapter.id === 'space').start - .001;
-const brushAt = DENTAL_CHAPTERS.find(c => c.id==='brush').at;
+const mapAt = DENTAL_CHAPTERS.find(c => c.id==='map').at;
 const gate = createScrollReadiness(openingStop);
 assert.deepEqual(gate.sample(.9), { progress: openingStop, blocked: true });
 assert.deepEqual(gate.sample(openingStop), { progress: openingStop, blocked: false });
@@ -14,18 +14,18 @@ assert.deepEqual(gate.sample(openingStop), { progress: openingStop, blocked: fal
 assert.deepEqual(gate.sample(studyStop - .01), { progress: studyStop - .01, blocked: false });
 
 const journey = createScrollReadiness(openingStop);
-assert.equal(journey.plan(brushAt), openingStop, 'button travel starts up to the available point');
-assert.equal(journey.pendingTarget, brushAt);
+assert.equal(journey.plan(mapAt), openingStop, 'button travel starts up to the available point');
+assert.equal(journey.pendingTarget, mapAt);
 assert.equal(journey.advance(studyStop), studyStop, 'advance the same journey to the next gate');
-assert.equal(journey.pendingTarget, brushAt);
+assert.equal(journey.pendingTarget, mapAt);
 assert.equal(journey.advance(openingStop), null, 'a stale load notification cannot rewind readiness');
 assert.equal(journey.limit, studyStop);
-assert.equal(journey.advance(1), brushAt);
+assert.equal(journey.advance(1), mapAt);
 assert.equal(journey.pendingTarget, null);
 assert.equal(journey.advance(1), null, 'the requested stop is delivered once');
 
 const cancellation = createScrollReadiness(openingStop);
-assert.equal(cancellation.plan(brushAt), openingStop);
+assert.equal(cancellation.plan(mapAt), openingStop);
 cancellation.cancel();
 assert.equal(cancellation.advance(studyStop), null);
 assert.equal(cancellation.plan(1), studyStop);

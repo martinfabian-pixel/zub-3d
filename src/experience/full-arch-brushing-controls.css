@@ -1,6 +1,22 @@
 .full-arch-brushing { margin-top: 10px; }
 .full-arch-brushing-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .full-arch-brushing-actions :is(button, a) { pointer-events: auto; }
+.full-arch-brushing-toggle[aria-expanded]::after {
+  content: '';
+  width: 6px; height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.full-arch-brushing-toggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.full-arch-brushing-choices:not([hidden]) {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 5px;
+  margin-top: 5px;
+}
+.full-arch-brushing-choices button { min-height: 44px; white-space: nowrap; }
+.full-arch-brushing-choices button:disabled { opacity: .6; cursor: wait; }
 .full-arch-brushing h2 {
   margin: 0 0 8px;
   font-size: clamp(28px, 4.3vw, 57px);
@@ -31,5 +47,18 @@
   .full-arch-brushing { margin-top: 8px; }
   .full-arch-brushing-caption { font-size: 12px; margin-bottom: 8px; }
   .full-arch-brushing-actions :is(.primary-button, .outline-button) { min-height: 36px; font-size: 12px; }
+  .full-arch-brushing-choices button { font-size: 12px; padding-inline: 12px; }
   #journey-stage[data-full-brushing] #journey-canvas { mask-image: linear-gradient(transparent 56px, #000 165px); }
+}
+/* Keep the expanded choice on the original row, clear of the mobile smile. */
+@media (orientation: portrait) and (max-width: 700px) {
+  .full-arch-brushing:has(.full-arch-brushing-choices:not([hidden])) { display: flex; align-items: center; gap: 5px; }
+  .full-arch-brushing-choices:not([hidden]) { margin-top: 0; }
+  .full-arch-brushing .full-arch-brushing-toggle[aria-expanded="true"] { width: 38px; min-height: 44px; padding: 0; gap: 0; font-size: 0; }
+}
+@media (orientation: portrait) and (max-width: 700px) and (max-height: 670px) {
+  #journey-stage:not([data-full-brushing]) .journey-copy:has(.full-arch-brushing:not([hidden])) {
+    top: max(54px, calc(48px + env(safe-area-inset-top))) !important;
+    width: 88% !important;
+  }
 }

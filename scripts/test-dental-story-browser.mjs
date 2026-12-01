@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { extname, relative, resolve, sep, isAbsolute } from 'node:path';
-import { DENTAL_CHAPTERS as chapters, DENTAL_STORY, STORY_TIMING, brushProgress } from '../src/experience/story-config.js';
+import { DENTAL_CHAPTERS as chapters, DENTAL_STORY, STORY_TIMING } from '../src/experience/story-config.js';
 import { sampleToothExtraction } from '../src/experience/dental-story.js';
 import { getStoryCopy } from '../src/experience/stage-typography.js';
 import { enterStory, cameraProbe, mouseDrag, touchDrag, nativeJump, desktopInputSequence, mobileInputSequence, projectedFootprints, opticalState, restingRaster, angular, zoomTravel } from './browser-camera-probes.mjs';
@@ -34,12 +34,12 @@ const atlasIndex=chapters.findIndex(chapter=>chapter.id==='dentition');
 const atlasAt=chapters[atlasIndex].at;
 const heroAt=chapters.find(chapter=>chapter.id==='hero').at;
 const anatomyIndex=chapters.findIndex(chapter=>chapter.id==='anatomy');
-const brushIndex=chapters.findIndex(chapter=>chapter.id==='brush');
-const brushAt=chapters[brushIndex].at;
+const mapIndex=chapters.findIndex(chapter=>chapter.id==='map');
+const mapAt=chapters[mapIndex].at;
 const plaqueAt=chapters.find(chapter=>chapter.id==='plaque').at;
 const requestedTitles=['Celý chrup.','Šestka v oblúku.','Pozrite sa pod povrch.','Čo je vo vnútri zuba?',
-  'Ktoré miesto práve čistíme?','Nenápadný povlak.','Jemne tam a späť.','Mapa chrupu.','Aj priestor medzi zubami patrí k čisteniu.'];
-if(!chapters.every((chapter,index)=>chapter.title===requestedTitles[index]))throw Error('Slovak story titles do not match the nine chapters.');
+  'Kde je medzera medzi zubami?','Nenápadný povlak.','Mapa chrupu.','Aj priestor medzi zubami patrí k čisteniu.'];
+if(chapters.length!==requestedTitles.length||!chapters.every((chapter,index)=>chapter.title===requestedTitles[index]))throw Error('Slovak story titles do not match the eight chapters.');
 const near = (a,b,tol=1e-6) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a-b) <= tol;
 const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 const dist = (a,b) => Math.hypot(...a.map((n,i)=>n-b[i]));
@@ -113,7 +113,6 @@ async function read(page) {
       active:document.querySelector('.journey-step[aria-current="step"]')?.innerText,activeCount:document.querySelectorAll('.journey-step[aria-current="step"]').length,
       title:document.querySelector('#journey-title')?.innerText,description:document.querySelector('#journey-description')?.innerText,
       note:document.querySelector('#journey-note')?.textContent,instruction:document.querySelector('#journey-instruction')?.textContent,
-      resultLabels:document.querySelector('#journey-result-labels')?.innerText,
       layout:{width:innerWidth,height:innerHeight,overflowX:document.documentElement.scrollWidth-innerWidth,canvas},
       lights,gpu:gl.getParameter(ex?ex.UNMASKED_RENDERER_WEBGL:gl.RENDERER)};
   });
@@ -123,7 +122,7 @@ async function saveView(page,label,p,index,expected,base) {
   await scroll(page,p);
   const raster=await restingRaster(page),s=await read(page);
   s.raster=raster;s.optics=await opticalState(page);
-  if(/^(desktop|mobile)-(hero|brush|full)$/.test(label)){
+  if(/^(desktop|mobile)-(hero|plaque|full)$/.test(label)){
     const {matrices,...footprint}=await projectedFootprints(page);s.projectedFootprint=footprint;
   }
   await page.screenshot({path:resolve(out,label+'.png'),scale:'css',animations:'disabled'});
@@ -147,13 +146,12 @@ async function saveView(page,label,p,index,expected,base) {
   check(label+' educational chapter title matches the requested Slovak wording',normalize(s.title)===copy.title,s.title);
   check(label+' chapter copy matches the displayed clinical state',normalize(s.description)===normalize(copy.text),s.description);
   if(chapter.id==='plaque')check(label+' clinical illustration note stays available',normalize(s.note)===normalize(chapter.note),s.note);
-  if(copy.phase==='result')check(label+' healthy example labels the cleaned surface',chapter.resultLabels.every(x=>s.resultLabels?.includes(x)),s.resultLabels);
   check(label+' actual tooth mesh visibility',equal(s.visible,expected),s.visible);
   const a=s.stageAudit;
-  check(label+' nine real chapter dots, current counter and persistent arrows stay synchronized',
-    a.navigation.dots.length===9&&a.navigation.dots.every(d=>d.visible&&d.name&&d.tag==='BUTTON')&&
+  check(label+' eight real chapter dots, current counter and persistent arrows stay synchronized',
+    a.navigation.dots.length===8&&a.navigation.dots.every(d=>d.visible&&d.name&&d.tag==='BUTTON')&&
     a.navigation.dots.filter(d=>d.current).length===1&&a.navigation.dots[index].current&&
-    a.navigation.counter===`${String(index+1).padStart(2,'0')} / 09`&&a.navigation.arrows.length===2&&a.navigation.arrows.every(d=>d.visible),a.navigation);
+    a.navigation.counter===`${String(index+1).padStart(2,'0')} / 08`&&a.navigation.arrows.length===2&&a.navigation.arrows.every(d=>d.visible),a.navigation);
   check(label+' title uses the approved block lines',a.titleLines.length===copy.titleLines.length&&
     a.titleLines.every((line,i)=>line.text===copy.titleLines[i]&&line.display==='block'),a.titleLines);
   check(label+' transparent WebGL sits over the common ice-blue stage',a.surface.webglAlpha&&a.surface.clearAlpha===0&&
@@ -177,8 +175,8 @@ async function saveView(page,label,p,index,expected,base) {
     (['dentition','map','closing'].includes(chapter.id)||s.pose36.every((value,i)=>near(value,expectedPose[i]))));
   if(chapter.id==='space')check(label+' contact established before deposits',s.deposit===0&&!s.plaque.visible&&!s.brush.visible);
   if(chapter.id==='plaque')check(label+' attached deposits on actual 36 and 37',s.plaque.visible&&s.plaque.deposition>.99&&equal(s.plaque.patches.map(x=>x.fdi).sort(),[36,37])&&s.plaque.patches.every(x=>x.triangles>0&&x.maxRegistrationErrorMm<=.04));
-  if(chapter.id==='brush'&&!copy.phase)check(label+' brush visibly engaged or aligning as sampled',s.brush.visible&&s.brush.filamentInstances>0&&near(s.brush.insertion,s.brushPose.insertion,.0001),s.brush);
-  if(copy.phase==='result')check(label+' contact-only removal leaves out-of-reach deposit',s.clean===1&&!s.brush.visible&&s.plaque.patches.some(x=>x.currentWeightedRemoval>0)&&s.plaque.patches.some(x=>x.unreachableVertices>0&&x.currentWeightedRemoval<.999999)&&s.plaque.patches.every(x=>x.outsideRemovedWeight===0),s.plaque);
+  check(label+' scrolling never inserts a brush or removes plaque',!s.brush.visible&&s.clean===0&&
+    s.plaque.patches.every(patch=>patch.currentWeightedRemoval===0));
   if(chapter.id==='closing'&&p>=STORY_TIMING.finalHold[0])check(label+' 28 distinct teeth, no brush in the closing arch',equal(s.meshFDIs,allFDI)&&!s.brush.visible&&equal(s.visible,allFDI));
   return s;
 }
@@ -186,10 +184,8 @@ const three=[35,36,37];
 const standard=chapters.map(({id,at},index)=>{
   const visible=['dentition','assembly','map','closing'].includes(id)?allFDI:id==='hero'||id==='anatomy'?[36]:three;
   return [id==='dentition'?'full':id,at,index,visible];
-}).concat([['result',STORY_TIMING.resultAt,brushIndex,three]]);
-const extra=[['brush-align',.51],['brush-entry',.542],['brush-insert',.58],['brush-stroke',.64]]
-  .map(([label,p])=>[label,brushProgress(p),brushIndex,three])
-  .concat([['calm-return',STORY_TIMING.map.close[0]+.018,chapters.findIndex(c=>c.id==='closing'),allFDI]]);
+});
+const extra=[['calm-return',STORY_TIMING.map.close[0]+.018,chapters.findIndex(c=>c.id==='closing'),allFDI]];
 const stamp=s=>({p:s.progress,chapter:s.chapter,visible:s.visible,healthyAnatomy:s.healthyAnatomy,deposit:s.deposit,clean:s.clean,brush:s.brushPose,insertion:s.brush.insertion,tip:s.brush.tipWorld,removed:s.plaque.patches.map(x=>x.currentWeightedRemoval),camera:s.camera,pose36:s.pose36,lights:s.lights});
 
 const drift=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
@@ -258,22 +254,22 @@ async function desktopInputs(page) {
   check('Presentation wheel scrolls the actual document, no extra zoom gesture',guided(s.guidedWheel)&&s.guidedWheel.nativeY>s.guidedKey.nativeY+5&&near(s.guidedWheel.manual?.desiredZoom,s.guidedKey.manual?.desiredZoom));
   check('Explicit Free 3D handles both mouse axes',free(s.freeStart)&&free(s.freeDrag)&&drift(s.freeDrag.yaw,s.freeStart.yaw)>.02&&Math.abs(s.freeDrag.pitch-s.freeStart.pitch)>.02);
   check('Free-mode wheel zooms camera while native page position stays fixed',free(s.freeWheel)&&zoomTravel(s.freeDrag,s.freeWheel)>.002&&Math.abs(s.freeWheel.nativeY-s.freeDrag.nativeY)<=1);
-  check('Free mode freezes brush, plaque and teeth even after actual document scroll',free(s.freeNativeJump)&&Math.abs(s.freeNativeJump.nativeP-s.freeStart.nativeP)>.20&&[s.freeDrag,s.freeWheel,s.freeNativeJump].every(v=>sameStory(s.freeStart,v)));
+  check('Free mode freezes the occlusal map even after actual document scroll',free(s.freeNativeJump)&&Math.abs(s.freeNativeJump.nativeP-s.freeStart.nativeP)>.20&&[s.freeDrag,s.freeWheel,s.freeNativeJump].every(v=>sameStory(s.freeStart,v)));
   check('Continue returns to the frozen educational point',guided(s.continued)&&s.continued.story.chapter===s.freeStart.story.chapter&&near(s.continued.nativeP,s.freeStart.nativeP,.0005)&&near(s.continued.story.clean,s.freeStart.story.clean,.001));
-  checkHandover('Continue from a rotated/zoomed brush',evidence.continueTrace);
+  checkHandover('Continue from a rotated/zoomed map',evidence.continueTrace);
   check('Guided user offsets survive an actual viewport resize',guided(s.beforeResize)&&guided(s.afterResize)&&Math.abs(s.beforeResize.manual?.desiredYaw)>.02&&s.beforeResize.manual?.desiredZoom<.99&&sameOffsets(s.beforeResize,s.afterResize));
   checkHandover('Selecting another chapter after dragging',evidence.chapterTrace);
-  check('Direct chapter destination renders an engaged brush on the healthy example',guided(s.navigated)&&s.navigated.story.chapter==='brush'&&s.navigated.story.clean>0&&s.navigated.story.influence===0);
+  check('Direct chapter destination shows the unfolded map with no cleaning',guided(s.navigated)&&s.navigated.story.chapter==='map'&&s.navigated.story.clean===0&&s.navigated.story.influence===0);
   checkHandover('Native wheel chapter crossing after a drag',evidence.wheelTrace);
-  check('Purposeful native chapter crossing returns manual offsets to the authored view',guided(s.afterWheelHandover)&&s.beforeWheelHandover.story.chapter==='plaque'&&s.afterWheelHandover.story.chapter==='brush'&&
+  check('Purposeful native chapter crossing returns manual offsets to the authored view',guided(s.afterWheelHandover)&&s.beforeWheelHandover.story.chapter==='plaque'&&s.afterWheelHandover.story.chapter==='map'&&
     s.afterWheelHandover.nativeY-s.beforeWheelHandover.nativeY>64&&Math.abs(s.beforeWheelHandover.manual?.desiredYaw)>.05&&near(s.afterWheelHandover.manual?.desiredYaw,0,1e-5));
   report.desktopInput=evidence;
   // Native p can already equal the clicked destination while Free 3D still
   // displays another chapter. The action cannot depend on a new scroll event.
-  await scroll(page,brushAt);await page.locator('#journey-explore').click();await nativeJump(page,0);
+  await scroll(page,mapAt);await page.locator('#journey-explore').click();await nativeJump(page,0);
   const held=await cameraProbe(page);await page.locator('#journey-home').click();await page.waitForTimeout(680);
   const home=await cameraProbe(page);
-  check('Clicking an already reached native position reconciles frozen state',free(held)&&held.story.chapter==='brush'&&near(held.nativeP,0,.0005)&&guided(home)&&home.story.chapter==='dentition'&&equal(home.story.visible,allFDI),{held:held.story.chapter,home:home.story.chapter,native:home.nativeP});
+  check('Clicking an already reached native position reconciles frozen state',free(held)&&held.story.chapter==='map'&&near(held.nativeP,0,.0005)&&guided(home)&&home.story.chapter==='dentition'&&equal(home.story.visible,allFDI),{held:held.story.chapter,home:home.story.chapter,native:home.nativeP});
 }
 async function mobileInputs(ctx,page){
   const evidence=await mobileInputSequence(ctx,page,p=>scroll(page,p)),s=evidence.states;
@@ -284,7 +280,7 @@ async function mobileInputs(ctx,page){
   check('Free touch drag orbits horizontally and vertically without page movement',free(s.freeX)&&free(s.freeY)&&drift(s.freeStart.yaw,s.freeX.yaw)>.02&&Math.abs(s.freeY.pitch-s.freeX.pitch)>.02&&Math.abs(s.freeY.nativeY-s.freeStart.nativeY)<=1);
   check('Two fingers pinch-zoom the model, not the browser or the lesson',free(s.freePinch)&&zoomTravel(s.freeY,s.freePinch)>.002&&near(s.freePinch.pageScale,1,.01)&&sameStory(s.freePinch,s.freeStart));
   check('Mobile frozen scene survives outside-canvas document scroll',free(s.freeNativeJump)&&Math.abs(s.freeNativeJump.nativeP-s.freeStart.nativeP)>.2&&sameStory(s.freeNativeJump,s.freeStart));
-  check('Mobile chapter navigation explicitly leaves free mode',guided(s.navigated)&&s.navigated.story.chapter==='brush'&&s.navigated.story.influence===0&&s.navigated.story.clean>0);
+  check('Mobile chapter navigation explicitly leaves free mode',guided(s.navigated)&&s.navigated.story.chapter==='map'&&s.navigated.story.influence===0&&s.navigated.story.clean===0);
   report.mobileInput=evidence;
 }
 async function finalViews(page,label) {
@@ -357,24 +353,22 @@ async function desktop() {
     await goto(page);await ready(page);const base=await read(page), states={};
     for(const [name,p,i,fdi] of [...standard,...extra])states[name]=await saveView(page,'desktop-'+name,p,i,fdi,base);
     check('The anatomy, cleaning and full arch chapters retain healthy tooth geometry',Object.values(states).every(s=>s.healthy));
-    check('Localized plaque removal progresses through working passes',states['brush-insert'].plaque.patches.some((x,i)=>states.brush.plaque.patches[i].currentWeightedRemoval>x.currentWeightedRemoval)&&states.result.plaque.patches.every((x,i)=>x.currentWeightedRemoval>=states.brush.plaque.patches[i].currentWeightedRemoval));
-    check('All three brush instructions appear at their relevant physical phases',
-      [states['brush-align'],states['brush-entry'],states['brush-stroke']].every((s,i)=>s.instruction.includes(chapters[brushIndex].instructions[i])));
-    // Physically scroll the document across chapter boundaries over successive
-    // rendered frames, including reverse motion and a fast endpoint jump.
+    check('Plaque leads directly to the map',chapters[mapIndex-1].id==='plaque'&&states.plaque.plaque.visible);
+    // Measure forward traversal from the settled opening smile.
     await scroll(page,0);
     const track=await page.evaluate(async()=>{const app=window.__dentalExperience,sec=document.querySelector('#dental-journey'),stage=document.querySelector('#journey-stage'),samples=[],seen=new Set();
       const r=sec.getBoundingClientRect(),base=scrollY+r.top,len=r.height-stage.getBoundingClientRect().height;
-      for(let i=0;i<=70;i++){window.scrollTo({top:base+len*i/70,behavior:'instant'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const a=app.report();seen.add(a.story.chapterId);samples.push([a.progress,a.healthyAnatomy.active,a.story.plaque.cleaningProgress]);}
+      for(let i=0;i<=70;i++){window.scrollTo({top:base+len*i/70,behavior:'instant'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const a=app.report();seen.add(a.story.chapterId);samples.push([a.progress,a.story.brush.visible,a.story.plaque.cleaningProgress]);}
       await new Promise(r=>setTimeout(r,800));seen.add(app.report().story.chapterId);
       return {seen:[...seen],samples};});report.forwardScroll=track;
-    check('Native gradual scrolling visits all nine chapters',equal(track.seen,chapters.map(c=>c.id)),track.seen);
-    for(const name of ['result','brush','anatomy','space','full','hero','brush','result']){
+    check('Native gradual scrolling visits all eight chapters',equal(track.seen,chapters.map(c=>c.id)),track.seen);
+    check('Brush and cleaning stay off for the full native scroll', track.samples.every(([,brush,removal])=>!brush&&removal===0));
+    for(const name of ['closing','map','anatomy','space','full','hero','plaque','map']){
       const p=standard.find(x=>x[0]===name)[1];await scroll(page,p);const s=await read(page);
       check('Reverse/jump reproduces '+name,equal(stamp(s),stamp(states[name])),{before:stamp(states[name]),after:stamp(s)});
     }
     // Navigation, semantics, help and manual camera return through real inputs.
-    const buttons=page.locator('.journey-step');check('Nine focusable desktop chapters',await buttons.count()===9);
+    const buttons=page.locator('.journey-step');check('Eight focusable desktop chapters',await buttons.count()===8);
     for(let i=0;i<chapters.length;i++){await buttons.nth(i).click();await at(page,chapters[i].at);const a=await read(page);check('Direct chapter '+chapters[i].label,a.chapter===chapters[i].id&&a.activeCount===1&&(await buttons.nth(i).getAttribute('aria-current'))==='step');}
     await page.locator('#journey-home').click();await at(page,0);await buttons.nth(1).click();await at(page,chapters[1].at);
     await buttons.first().click();await at(page,chapters[0].at);
@@ -422,7 +416,7 @@ async function mobile() {
     await goto(page);await ready(page);const base=await read(page);
     await adaptiveBuffers(page);
     for(const [n,p,i,f]of standard)await saveView(page,'mobile-'+n,p,i,f,base);
-    const dots=page.locator('.journey-step');check('Nine focusable mobile chapter dots',await dots.count()===9&&await page.locator('#journey-chapter-select').count()===0);
+    const dots=page.locator('.journey-step');check('Eight focusable mobile chapter dots',await dots.count()===8&&await page.locator('#journey-chapter-select').count()===0);
     for(const i of [0,4,5,6]){await dots.nth(i).tap();await at(page,chapters[i].at);check('Mobile chapter dot lands on '+chapters[i].id,(await read(page)).chapter===chapters[i].id);}
     await storyboardNavigation(page,'mobile');await dragFromText(page,'mobile');await annotationScenario(page,'mobile');
     await macroZoom(page,'mobile');await mobileInputs(ctx,page);
@@ -441,11 +435,11 @@ async function reduced() {
   const {ctx,page}=await open({reducedMotion:'reduce'});try {
     await goto(page);await ready(page);const poses=[];
     const still=s=>({camera:s.camera,opticalZoom:s.opticalZoom,visible:s.visible,healthyAnatomy:s.healthyAnatomy,clean:s.clean,deposit:s.deposit,brush:s.brushPose,tip:s.brush.tipWorld});
-    for(const c of chapters){const span=(c.id==='brush'?STORY_TIMING.result[0]:c.end)-c.start;await scroll(page,c.start+.10*span);const a=await read(page);await scroll(page,c.start+.86*span);const b=await read(page);
+    for(const c of chapters){const span=c.end-c.start;await scroll(page,c.start+.10*span);const a=await read(page);await scroll(page,c.start+.86*span);const b=await read(page);
       check('Reduced motion keeps one pose and material state within '+c.id,equal(still(a),still(b)),{a:still(a),b:still(b)});poses.push(still(a));}
-    check('Nine meaningfully different reduced-motion scenes',new Set(poses.map(x=>JSON.stringify(x))).size===9);
-    await scroll(page,brushAt);const brush=await read(page);check('Reduced brush depicts a fixed contact on the healthy example',brush.brush.visible&&brush.brush.insertion>.1&&brush.healthy&&brush.clean>0&&brush.clean<1);
-    await scroll(page,1);const closing=await read(page);check('Reduced motion closes on the settled smile in chapter nine',closing.chapter==='closing'&&equal(closing.visible,allFDI)&&!closing.brush.visible&&closing.clean===1);
+    check('Eight meaningfully different reduced-motion scenes',new Set(poses.map(x=>JSON.stringify(x))).size===8);
+    await scroll(page,mapAt);const mapped=await read(page);check('Reduced motion opens both arches without starting a demonstration',mapped.chapter==='map'&&equal(mapped.visible,allFDI)&&!mapped.brush.visible&&mapped.clean===0);
+    await scroll(page,1);const closing=await read(page);check('Reduced motion closes on the settled smile in chapter eight',closing.chapter==='closing'&&equal(closing.visible,allFDI)&&!closing.brush.visible&&closing.clean===0);
     report.reducedMotion=poses;
     const copyTransition=await sampleCopyTransition(page);report.reducedCopyTransition=copyTransition;
     check('Reduced-motion chapter copy remains legible at the sampled transition positions',
@@ -455,7 +449,7 @@ async function reduced() {
 async function aliases() {
   for(const [entry,selector]of [['experience/?qa=1',q],['legacy/','#tooth-canvas'],['prototype/','#prototype-canvas']]){
     const {ctx,page}=await open();try{await goto(page,entry);await page.waitForSelector(selector+'[data-ready="true"]',{timeout:60000});
-      if(entry.startsWith('experience')){await ready(page);check('/experience/ alias opens the same nine chapters',(await read(page)).chapter==='dentition'&&await page.locator('.journey-step').count()===9);}
+      if(entry.startsWith('experience')){await ready(page);check('/experience/ alias opens the same eight chapters',(await read(page)).chapter==='dentition'&&await page.locator('.journey-step').count()===8);}
       else{const d=await page.locator(selector).evaluate(el=>({...el.dataset}));check('Preserved '+entry+' loads original model',d.ready==='true'&&(entry==='legacy/'?Number(d.assetTriangles)===388032:Number(d.modelMeshes)===1),d);}
     }finally{await closeContext(ctx);}
   }
@@ -476,7 +470,7 @@ async function malformedStoryOwnership() {
     await page.route('**/story-assets/site.json*',r=>{corruptResponses++;return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(bad)});});
     await goto(page);await page.waitForSelector(q+'[data-ready="true"]',{timeout:60000});
     await enterStory(page);
-    await page.locator('.journey-step').nth(brushIndex).click();
+    await page.locator('.journey-step').nth(mapIndex).click();
     await page.locator('#journey-retry').waitFor({state:'visible',timeout:60000});await threeFrames(page);
     const fail=await page.evaluate(()=>{
       const a=window.__dentalExperience,s=a.report(),m=a.arch.teeth.get(36).mesh;
@@ -604,11 +598,11 @@ async function benchmark(label,settings) {
     // Warm each unique material/reveal combination before timing. Do not take
     // screenshots or run CPU-heavy mesh/patch reports inside the measured loop.
     for(const {at:progress} of chapters)await scroll(page,progress);
-    const runs=await page.evaluate(async(brushRange)=>{
+    const runs=await page.evaluate(async(mapRange)=>{
       const app=window.__dentalExperience,sec=document.querySelector('#dental-journey').getBoundingClientRect();
       const start=scrollY+sec.top,travel=sec.height-document.querySelector('#journey-stage').getBoundingClientRect().height;
       const runs=[],gl=app.renderer.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info');
-      for(const [name,lo,hi]of [['whole story',0,1],['brush working passes',...brushRange]]){
+      for(const [name,lo,hi]of [['whole story',0,1],['unfolding the arches',...mapRange]]){
         const samples=[];let prev=0;const f0=app.renderer.info.render.frame;
         for(let i=0;i<=130;i++){
           const t=await new Promise(r=>requestAnimationFrame(r));if(i>10)samples.push(t-prev);prev=t;
@@ -619,7 +613,7 @@ async function benchmark(label,settings) {
           slowIntervalsOver33ms:samples.filter(x=>x>33.4).length,renderedFrames,gpu:gl.getParameter(dbg?dbg.UNMASKED_RENDERER_WEBGL:gl.RENDERER)});
       }
       return runs;
-    },[.54,.70].map(brushProgress));
+    },[STORY_TIMING.map.lower[0],STORY_TIMING.map.upper[1]]);
     const measuredBuild=await page.evaluate(()=>({modules:[...document.querySelectorAll('script[type="module"][src]')].map(n=>new URL(n.src).pathname),
       styles:[...document.querySelectorAll('link[rel="stylesheet"]')].map(n=>new URL(n.href).pathname),assetRevision:document.querySelector('#journey-canvas').dataset.revision}));
     (report.performance??=[]).push({label,measuredBuild,scope:'Native scroll and requestAnimationFrame intervals on this desktop. Not a GPU timer query or physical mobile FPS.',runs});
@@ -630,7 +624,7 @@ try {
   if(!perfOnly&&!prefixOnly){
     await scenario('desktop medical sequence / navigation / native scroll',desktop);
     await scenario('touch portrait, short landscape, 320px layouts',mobile);
-    await scenario('reduced motion nine meaningful still scenes',reduced);
+    await scenario('reduced motion eight meaningful still scenes',reduced);
     await scenario('historical viewer routes and narrative alias',aliases);
     await scenario('late malformed story data / retained geometry ownership / idempotent GPU cleanup',malformedStoryOwnership);
     await scenario('initial asset gate + actual WebGL context loss',lostContextDuringInitialLoad);

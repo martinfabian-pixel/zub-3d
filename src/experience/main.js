@@ -11,8 +11,8 @@ import { createScrollReadiness } from './scroll-readiness.js';
 import { createNavigationMotion } from './navigation-motion.js';
 import { createInterface } from './interface.js';
 import { clinicViews, createClinicShare, readClinicView } from './clinical-views.js';
-import { sampleDentalStory, sampleOpeningDentalStory, sampleReducedDentalStory } from './dental-story.js';
-import { STORY_TIMING } from './story-config.js';
+import { sampleDentalStory, sampleInterdentalCleaning, sampleOpeningDentalStory, sampleReducedDentalStory } from './dental-story.js';
+import { DENTAL_STORY, INTERDENTAL_CLEANING, STORY_TIMING } from './story-config.js';
 import { createIntroCameraOptions, createOpeningCameraOptions, createStoryCameraConfig } from './story-camera.js';
 import { createCleaningPath, makePathSample } from './cleaning-path.js';
 import { createInterdentalBrush } from './interdental-brush.js';
@@ -82,7 +82,7 @@ export function createExperience(configuration=experienceConfig) {
   let renderProgress=0,progressFrame=0;
   let openingComplete=false,openingSkipped=false,openingShown=false,openingShot=null,openingTimeline,openingFlight;
   applyScrollLimit();
-  let navigationMotion=null, openCleaningOnArrival=false;
+  let navigationMotion=null;
   const manualCleaning=createManualCleaning(),manualState={brushPose:{}},manualResultPose={};
   const manualStart=makePathSample(),manualEnd=makePathSample();
   const manualPointA=new THREE.Vector3(),manualPointB=new THREE.Vector3(),manualGripPoint=new THREE.Vector3();
@@ -102,14 +102,14 @@ export function createExperience(configuration=experienceConfig) {
   const detailDirection=new THREE.Vector3(),detailCenter=new THREE.Vector3();
   const neutralView={yaw:0,pitch:0,zoom:0,focus:[0,0,0]};
   canvas.dataset.ready='false'; canvas.dataset.assetsReady='false';
-  const ui=createInterface({config,section,stage,signal,navigate,navigationTarget,repeatCleaning,
+  const ui=createInterface({config,section,stage,signal,navigate,navigationTarget,
     explore:toggleExplore,reset:resetView,zoom,finalView:selectFinalView});
   const showClinicShare=createClinicShare(stage,config.assetBaseURL,signal);
-  const manualUI=createManualCleaningUI({stage,onStart:startManualCleaning,onExit:exitManualCleaning,
+  const manualUI=createManualCleaningUI({stage,onExit:exitManualCleaning,onAutoToggle:toggleCleaningPlayback,
     onWindowToggle(){if(windowAvailable()){windowChoice=!windowEnabled;updateUI();requestRender();}},
-    onReset(){manualCleaning.reset();if(manual)manual.resultAt=0;requestRender();},
+    onReset(){if(manual)resetCleaning(manual.automatic);},
     onPointerStart(event){
-      if(!manual||manual.phase!=='active'||!manualCleaning.beginDrag())return;
+      if(!manual||manual.automatic||manual.phase!=='active'||!manualCleaning.beginDrag())return;
       manualPointer={x:event.clientX,y:event.clientY};requestRender();
     },
     onPointerMove(event){
@@ -120,7 +120,7 @@ export function createExperience(configuration=experienceConfig) {
     },
     onPointerEnd(){manualPointer=null;manualCleaning.endDrag();requestRender();},
     onKey(key){
-      if(!manual||manual.phase!=='active'||!manualCleaning.beginDrag())return;
+      if(!manual||manual.automatic||manual.phase!=='active'||!manualCleaning.beginDrag())return;
       const delta=key==='Home'?-1:key==='End'?1:(key==='ArrowRight'||key==='ArrowUp' ? .08 : -.08);
       manualCleaning.dragBy(delta);manualCleaning.endDrag();requestRender();
     }});
@@ -138,11 +138,12 @@ export function createExperience(configuration=experienceConfig) {
     restoreMapPicker=fullArchFocus.fromMap;
     returnToArch();
   },onContinue:continueFromAtlas});
-  const brushingControls=createFullArchBrushingControls({stage,signal,onToggle:toggleFullBrushing,onNext:nextBrushingPhase});
+  const brushingControls=createFullArchBrushingControls({stage,signal,onToggle:toggleFullBrushing,onNext:nextBrushingPhase,onInterdental:startManualCleaning});
 
   function canBrushFullArch() {
-    return crownsReady&&dentalState.chapterId==='dentition'&&finalView==='smile'&&atlasCoverage(dentalState.sceneProgress)===1&&
-      arch.crownMix>.99999&&!finalViewTransition;
+    const openingSmile=dentalState.chapterId==='dentition'&&finalView==='smile'&&atlasCoverage(dentalState.sceneProgress)===1;
+    const closingSmile=dentalState.chapterId==='closing'&&dentalState.sceneProgress>=STORY_TIMING.finalHold[0];
+    return !manual&&crownsReady&&(openingSmile||closingSmile)&&arch.crownMix>.99999&&!finalViewTransition;
   }
   function toggleFullBrushing() {
     if(brushingRun){stopFullBrushing();return;}
@@ -311,62 +312,64 @@ export function createExperience(configuration=experienceConfig) {
     openingSkipped=true;
     requestRender();
   }
-  function manualCameraPose(p) {
-    const pose=rig.setProgress(p,{reducedMotion:false,alternateWeight:1-smileWeight});
+  function manualCameraPose() {
+    const pose=rig.setProgress(STORY_TIMING.manualCamera,{reducedMotion:false,alternateWeight:0});
     view.setStoryPose(pose);
     const radius=Math.max(1.1,pose.position.distanceTo(pose.target)*Math.tan(THREE.MathUtils.degToRad(config.camera.fov/2))*.68);
     lighting?.update(pose.target,radius);
   }
-  function startManualCleaning({instant=false,fresh=false}={}) {
-    if(!studyReady||manual||dentalState.chapterId!=='brush'||dentalState.sceneProgress>=STORY_TIMING.result[0])return;
+  function startManualCleaning({instant=false}={}) {
+    if(!studyReady||manual||brushingRun||!canBrushFullArch())return;
     mapUI.update({active:false});
-    // An in-story handoff keeps the same view of the working tip. A shared
-    // manual demonstration starts with the whole tooth before the first tap.
-    windowChoice=instant||fresh?false:windowEnabled;
-    windowEnabled=windowChoice;
+    windowEnabled=false;
     cancelNavigation();
-    const savedView=view.capture(),wasExploring=exploring;
-    const original=exploring?inspectionProgress:renderProgress;
+    manual={phase:instant||reducedMotion?'active':'entering',began:performance.now(),
+      resume:progress,wasExploring:exploring,savedView:instant?neutralView:view.captureDisplayed(),resultAt:0,
+      automatic:false,playTime:0,pendingNavigation:null};
     leaveExplore();interaction=false;controls.enabled=false;
     manualCleaning.reset();
-    sampleDentalStory(STORY_TIMING.manualAt,manualState);
-    arch.setState(manualState);
-    plaque.setState({visible:true,opacity:1,progress:0});
-    brush.setPose(manualCleaning.state.pose);canvas.style.opacity='1';
+    sampleInterdentalCleaning(STORY_TIMING.manualAt,manualState);
+    brushingControls.update({visible:false});
     document.querySelector('#journey-annotations').hidden=true;
-    const now=performance.now();
-    manual={phase:instant?'active':'entering',resume:original,savedView,wasExploring,cameraFrom:original,cameraTo:STORY_TIMING.manualCamera,
-      cameraProgress:instant?STORY_TIMING.manualCamera:original,began:now,resultAt:0,pendingNavigation:null,
-      returnPose:{...dentalState.brushPose},returnPlaque:dentalState.cleaningProgress};
     manualClock=0;manualPointer=null;
-    view.reset(now,reducedMotion||instant);updateUI();requestRender();
+    updateUI();requestRender();
+  }
+  function resetCleaning(automatic) {
+    manualCleaning.reset();manualPointer=null;manualClock=0;
+    manual.automatic=automatic;manual.playTime=0;manual.resultAt=0;
+    requestRender();
+  }
+  function toggleCleaningPlayback() {
+    if(manual?.phase==='active')resetCleaning(!manual.automatic);
   }
   function exitManualCleaning(next=null) {
     if(!manual)return;
     if(next!==null)manual.pendingNavigation=next;
-    if(manual.phase==='returning'||manual.phase==='restoring')return;
-    if(manualCleaning.state.phase==='result'){
-      manual.resume=STORY_TIMING.resultAt;
-      sampleDentalStory(manual.resume,manualState);
-      manual.returnPose={...manualState.brushPose};manual.returnPlaque=manualState.cleaningProgress;
-      manual.wasExploring=false;manual.savedView=neutralView;
-    }
+    if(manual.phase==='returning')return;
     manualPointer=null;manualCleaning.endDrag();
-    manual.phase='returning';manual.cameraFrom=manual.cameraProgress;manual.cameraTo=manual.resume;
-    manual.began=performance.now();view.reset(manual.began,reducedMotion);requestRender();
+    manual.phase='returning';manual.began=performance.now();requestRender();
   }
   function finishManualCleaning() {
     const saved=manual;
     if(!saved)return;
     manual=null;manualPointer=null;manualClock=0;
+    windowChoice=null;windowEnabled=false;
     document.querySelector('#journey-annotations').hidden=false;
     controls.enabled=true;controls.setFree(saved.wasExploring);
     exploring=saved.wasExploring;inspectionProgress=saved.resume;
     progress=saved.resume;storyProgress=saved.resume;renderProgress=saved.resume;
     ui.scrollTo(saved.resume,true);applyState(saved.resume,true);
+    view.restore(saved.savedView,{instant:true});
+    view.update(performance.now());
+    canvas.style.opacity='';
+    if(!reducedMotion)canvas.animate([{opacity:0},{opacity:1}],{duration:160});
     manualUI.update({chapterId:dentalState.chapterId,ready:studyReady,active:false});
     updateUI();requestRender();
     if(saved.pendingNavigation!==null)navigate(saved.pendingNavigation);
+    else {
+      brushingControls.update({visible:canBrushFullArch(),interdentalReady:studyReady});
+      brushingControls.focus();
+    }
   }
   function updateManualProjection() {
     path.sample(path.tipArcMm(0,0),manualStart);path.sample(path.tipArcMm(1,1),manualEnd);
@@ -405,23 +408,21 @@ export function createExperience(configuration=experienceConfig) {
     updateUI();
   }
   function windowAvailable(){
-    return Boolean(cleaningWindow&&(manual||(dentalState.chapterId==='brush'&&dentalState.sceneProgress<STORY_TIMING.return[0])));
+    return Boolean(cleaningWindow&&manual);
   }
   function updateCleaningWindow(now){
-    return cleaningWindow?.update(rig.camera,windowEnabled,now,
-      reducedMotion||dentalState.chapterId!=='brush'||dentalState.sceneProgress>STORY_TIMING.return[1]);
+    return cleaningWindow?.update(rig.camera,windowEnabled,now,reducedMotion||!manual);
   }
   function updateClinicShare() {
-    const sharingCleaning=manual||(dentalState.chapterId==='brush'&&dentalState.sceneProgress<STORY_TIMING.return[0]);
-    showClinicShare(sharingCleaning?clinicViews.cleaning:dentalState.chapterId==='anatomy'?clinicViews.pulp:
+    showClinicShare(manual?clinicViews.cleaning:dentalState.chapterId==='anatomy'?clinicViews.pulp:
       dentalState.chapterId==='map'?clinicViews.map:null,fullArchFocus.fromMap?fullArchFocus.selected:null);
   }
   function updateUI() {
     const complete=crownsReady;
     if(!windowAvailable()){windowChoice=null;windowEnabled=false;}
-    else windowEnabled=windowChoice??!manual;
+    else windowEnabled=windowChoice??false;
     ui.update({progress:exploring?inspectionProgress:storyProgress,ready,complete,exploring,finalView,compact:profile.compact,
-      atlasFocused:Boolean(focusOrigin),state:dentalState,reducedMotion});
+      atlasFocused:Boolean(focusOrigin),cleaning:Boolean(manual),state:dentalState,reducedMotion});
     updateClinicShare();
     if(ready){
       const atBoundary=scrollReadiness.limit<1&&progress>=scrollReadiness.limit-.002;
@@ -434,11 +435,7 @@ export function createExperience(configuration=experienceConfig) {
     canvas.dataset.exploring=String(exploring);
     canvas.dataset.mode=exploring?'free':'presentation';
     canvas.dataset.reducedMotion=String(reducedMotion);
-    if(!manual){
-      const p=dentalState.sceneProgress;
-      manualUI.update({chapterId:p>=STORY_TIMING.manualReady&&p<STORY_TIMING.result[0]?dentalState.chapterId:'',ready:studyReady,active:false,
-        windowAvailable:windowAvailable(),windowEnabled});
-    }
+    if(!manual)manualUI.update({active:false});
   }
   function leaveExplore(){if(!exploring)return;exploring=false;controls.setFree(false);interaction=false;}
   function applyScrollLimit() {
@@ -463,7 +460,6 @@ export function createExperience(configuration=experienceConfig) {
   }
   function cancelNavigation() {
     navigationMotion=null;
-    openCleaningOnArrival=false;
     resumeProgress=null;
     scrollReadiness.cancel();
     if(focusOrigin)focusOrigin.next=null;
@@ -476,17 +472,9 @@ export function createExperience(configuration=experienceConfig) {
   function saveStoryPosition(){
     try{sessionStorage.setItem(resumeKey,String(resumeProgress??progress));}catch{}
   }
-  function repeatCleaning() {
-    if(manual){
-      manualCleaning.reset();manual.resultAt=0;requestRender();
-      return;
-    }
-    navigate(STORY_TIMING.manualReady);
-  }
   function navigate(next) {
     if(manual){exitManualCleaning(next);return;}
     resumeProgress=null;
-    openCleaningOnArrival=next===STORY_TIMING.manualReady;
     storyAnatomy.follow();
     stopFullBrushing();
     leaveExplore();
@@ -576,7 +564,6 @@ export function createExperience(configuration=experienceConfig) {
     const sample=scrollReadiness.sample(next);
     if(sample.blocked&&next-sample.progress>.00025)ui.scrollTo(sample.progress,true);
     progress=sample.progress;reducedMotion=Boolean(motion);
-    if(brushingRun&&(progress<STORY_TIMING.atlas[0]||progress>STORY_TIMING.atlas[1]))stopFullBrushing();
     if(focusOrigin&&!focusLeavesStory&&beyondFocusedOverview(progress)){
       leaveExplore();
       returnToArch({story:true});
@@ -623,8 +610,9 @@ export function createExperience(configuration=experienceConfig) {
       readiness:{limit:scrollReadiness.limit,pendingTarget:scrollReadiness.pendingTarget,study:studyReady,flight:flightReady,crowns:crownsReady},
       cleaningWindow:{enabled:windowEnabled,amount:cleaningWindow?.amount??0},
       opening:openingShot?{...openingShot}:null,
-      manualCleaning:manual?{active:true,transition:manual.phase,position:manualCleaning.state.position,
-        target:manualCleaning.state.target,phase:manualCleaning.state.phase,cleaningProgress:manualCleaning.state.cleaningProgress,
+      manualCleaning:manual?{active:true,transition:manual.phase,automatic:manual.automatic,
+        position:manual.automatic?manualState.brushInsertion:manualCleaning.state.position,
+        target:manualCleaning.state.target,phase:manual.displayPhase??'ready',cleaningProgress:manual.automatic?manualState.cleaningProgress:manualCleaning.state.cleaningProgress,
         travelled:manualCleaning.state.travelled,passes:manualCleaning.state.completedPasses}:null,
       fullBrushing:brushingRun?.demo?{phase:brushingRun.demo.phase,done:brushingRun.demo.done,
         angleDegrees:brushingRun.demo.angleDegrees,jawOpening:brushingRun.demo.jawOpening}:null,
@@ -647,39 +635,53 @@ export function createExperience(configuration=experienceConfig) {
       story:{chapterId:dentalState.chapterId,sceneProgress:dentalState.sceneProgress,
         locate36:dentalState.locate36,toothExtraction:dentalState.toothExtraction,
         mapLower:dentalState.mapLower,mapUpper:dentalState.mapUpper,mapSite:dentalState.mapSite,
-        brushStoryPhase:dentalState.chapterId!=='brush'?null:dentalState.sceneProgress>=STORY_TIMING.result[0]?'result':'cleaning',
         finalSmile:dentalState.finalSmile,cleaningProgress:dentalState.cleaningProgress,plaqueDeposition:dentalState.plaqueDeposition,
         plaqueCoverage:dentalState.plaqueCoverage,brushPose:{...dentalState.brushPose},plaque:plaque?.report(),brush:brush?.report()},
     };
   }
   function renderManual(now) {
     if(!manual)return;
-    const dt=manualClock?Math.min(.05,Math.max(0,(now-manualClock)/1000)):1/60;manualClock=now;
-    let amount=manual.phase==='active'?1:manual.phase==='restoring'?0:0;
-    if(manual.phase==='entering'||manual.phase==='returning'){
-      const t=reducedMotion?1:Math.min(1,Math.max(0,(now-manual.began)/850));
-      const eased=t*t*(3-2*t);
-      manual.cameraProgress=THREE.MathUtils.lerp(manual.cameraFrom,manual.cameraTo,eased);
-      amount=manual.phase==='entering'?eased:1-eased;
-      if(t===1&&manual.phase==='entering')manual.phase='active';
-      else if(t===1&&manual.phase==='returning'){
-        manual.phase='restoring';view.restore(manual.savedView,{instant:reducedMotion});
-      }
+    const elapsed=now-manual.began;
+    const fade=reducedMotion?1:THREE.MathUtils.clamp(elapsed/150,0,1);
+    if(manual.phase==='returning'){
+      if(fade===1){finishManualCleaning();return;}
+      canvas.style.opacity=String(1-fade);requestRender();return;
     }
-    manualCameraPose(manual.cameraProgress);
-    const changing=view.update(now);
-    if(manual.phase==='restoring'&&!changing){finishManualCleaning();return;}
+    if(manual.phase==='entering'){
+      if(fade<1){canvas.style.opacity=String(1-fade);requestRender();return;}
+      manual.phase='active';
+      if(!reducedMotion)canvas.animate([{opacity:0},{opacity:1}],{duration:160});
+    }
+    if(!manual.prepared){
+      manual.prepared=true;
+      arch.setState(manualState);
+      manualCameraPose();
+      view.restore(neutralView,{instant:true});
+      view.update(now);
+      canvas.style.opacity='';
+    }
+    const dt=manualClock?Math.min(.1,Math.max(0,(now-manualClock)/1000)):0;
+    manualClock=now;
     const state=manualCleaning.update(dt);
-    if(state.phase==='result'&&!manual.resultAt)manual.resultAt=now;
-    const pose=state.phase==='result'?sampleManualResultBrush(state.pose,now-manual.resultAt,reducedMotion,manualResultPose):state.pose;
-    const original=manual.returnPose;
-    brush.setPose({visibility:THREE.MathUtils.lerp(original.visibility,pose.visibility,amount),
-      alignment:THREE.MathUtils.lerp(original.alignment,pose.alignment,amount),
-      insertion:THREE.MathUtils.lerp(original.insertion,pose.insertion,amount),
-      stroke:THREE.MathUtils.lerp(original.stroke,pose.stroke,amount),phase:pose.phase});
-    plaque.setState({visible:true,opacity:1,progress:THREE.MathUtils.lerp(manual.returnPlaque,state.cleaningProgress,amount)});
+    let pose=state.pose,phase=state.phase,cleaningProgress=state.cleaningProgress;
+    if(manual.automatic){
+      // Use the original measured brush path on a demonstration clock.
+      // Its elapsed time never changes the scroll position or chapter.
+      manual.playTime=Math.min(INTERDENTAL_CLEANING.playbackSeconds,manual.playTime+dt);
+      const at=THREE.MathUtils.lerp(INTERDENTAL_CLEANING.start,STORY_TIMING.resultAt,manual.playTime/INTERDENTAL_CLEANING.playbackSeconds);
+      sampleInterdentalCleaning(at,manualState);
+      pose=manualState.brushPose;cleaningProgress=manualState.cleaningProgress;
+      phase=at>=STORY_TIMING.result[0]?'result':at>=DENTAL_STORY.brush.work[0]?'clean':
+        at>=DENTAL_STORY.brush.enter[0]?'insert':'ready';
+    }else if(phase==='result'){
+      if(!manual.resultAt)manual.resultAt=now;
+      pose=sampleManualResultBrush(state.pose,now-manual.resultAt,reducedMotion,manualResultPose);
+    }
+    manual.displayPhase=phase;
+    brush.setPose(pose);
+    plaque.setState({visible:true,opacity:1,progress:cleaningProgress});
     const grip=updateManualProjection();
-    manualUI.update({chapterId:'brush',ready:true,active:true,phase:state.phase,windowAvailable:true,windowEnabled,
+    manualUI.update({active:true,phase,automatic:manual.automatic,windowAvailable:true,windowEnabled,
       started:state.furthestInsertion>.005||state.position>.005,gripX:grip.x,gripY:grip.y,
       position:state.position,canDrag:manual.phase==='active',angle:Math.atan2(manualAxis.y,manualAxis.x)*180/Math.PI});
     arch.updateView(rig.camera);
@@ -687,7 +689,7 @@ export function createExperience(configuration=experienceConfig) {
     try{renderer.info.reset();renderer.render(scene,rig.camera);renderedFrames++;}
     catch(error){showError('3D zobrazenie sa nepodarilo vykresliť.',error);return;}
     canvas.dataset.frameCount=String(renderedFrames);
-    if(manual.phase!=='active'||state.moving||state.dragging||changing||windowMoving||(state.phase==='result'&&pose.visibility>0))requestRender();
+    if((manual.automatic&&manual.playTime<INTERDENTAL_CLEANING.playbackSeconds)||state.moving||state.dragging||windowMoving||(phase==='result'&&pose.visibility>0))requestRender();
     else {manualClock=0;lastFrame=0;}
   }
   function drawScene(){
@@ -760,7 +762,7 @@ export function createExperience(configuration=experienceConfig) {
       if(finale||map){
         restoreStoryPosition(map?STORY_TIMING.map.at:STORY_TIMING.finalHold[1]);
       }else if(cleaning){
-        restoreStoryPosition(STORY_TIMING.manualReady);
+        restoreStoryPosition(0);
         applyState(renderProgress,true);
         canvas.dataset.stage=dentalState.chapterId;
         canvas.dataset.sceneProgress=dentalState.sceneProgress.toFixed(6);
@@ -810,11 +812,6 @@ export function createExperience(configuration=experienceConfig) {
       canvas.dataset.stage=dentalState.chapterId;
       canvas.dataset.sceneProgress=dentalState.sceneProgress.toFixed(6);
       updateUI();
-      if(openCleaningOnArrival&&studyReady&&!focusOrigin&&!navigationMotion&&
-          Math.abs(renderProgress-STORY_TIMING.manualReady)<.0003){
-        startManualCleaning({fresh:true});
-        if(manual){renderManual(now);return;}
-      }
     }
     else if(atlasWasEngaged||mapUI?.active)applyState(inspectionProgress,true);
     progressFrame=now;
@@ -863,7 +860,7 @@ export function createExperience(configuration=experienceConfig) {
       lighting?.update(atlasPose.target,radius);
     }
     const brushingMoving=updateFullBrushing(now);
-    brushingControls.update({visible:canBrushFullArch(),demo:brushingRun?.demo});
+    brushingControls.update({visible:canBrushFullArch(),demo:brushingRun?.demo,interdentalReady:studyReady});
     const brushingFrameTarget=profile.compact
       ?THREE.MathUtils.smoothstep(Math.abs(brushingRun?.demo?.viewYaw??0),1.02,2.3)
       :0;
@@ -922,7 +919,7 @@ export function createExperience(configuration=experienceConfig) {
     rig.resize(width,height);
     fittedRig=rig;
     if(playOpening&&!openingComplete){requestRender();return;}
-    if(manual){manualCameraPose(manual.cameraProgress);requestRender();return;}
+    if(manual){if(manual.prepared){manualCameraPose();view.update(performance.now());}requestRender();return;}
     applyState(exploring?inspectionProgress:dentalState.progress,true);
     if(focusOrigin)fullArchFocus.refit(rig,atlasFraming(),performance.now(),reducedMotion,
       fullArchFocus.returning?atlasOverviewPose():null);
@@ -966,6 +963,9 @@ export function createExperience(configuration=experienceConfig) {
     if(!event.target.closest?.('#journey-mobile-next, #journey-mobile-previous, .journey-step, #journey-home, #journey-show-all'))cancelNavigation();
   },{passive:true,signal});
   window.addEventListener('keydown',(event)=>{
+    if(!event.defaultPrevented&&event.key==='Escape'&&manual&&!document.querySelector('dialog[open]')){
+      event.preventDefault();exitManualCleaning();return;
+    }
     if(!event.defaultPrevented&&event.key==='Escape'&&focusOrigin&&!document.querySelector('dialog[open]')){
       event.preventDefault();returnToArch();return;
     }
@@ -996,7 +996,7 @@ export function createExperience(configuration=experienceConfig) {
     previous.dispose();
     rig.resize(logicalWidth,logicalHeight);
     fittedRig=rig;
-    if(manual)manualCameraPose(manual.cameraProgress);
+    if(manual)manualCameraPose();
     else applyState(exploring?inspectionProgress:renderProgress,true);
     Object.assign(controller,{rig,site,plaque,brush,path,annotations,timeline:finalTimelines[finalView]});
   }

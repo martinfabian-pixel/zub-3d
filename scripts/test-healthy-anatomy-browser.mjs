@@ -376,8 +376,9 @@ try {
             }
           }
         }
-        await seek(chapter('brush').at, 'brush');
-        await activate(page.locator('.manual-cleaning-start'));
+        await seek(0, 'dentition');
+        await activate(page.locator('.full-arch-brushing-toggle'));
+        await activate(page.locator('.full-arch-brushing-interdental'));
         await wait(() => window.__dentalExperience.report().manualCleaning?.transition === 'active');
         await page.locator('.manual-cleaning-grip').press('End');
         await wait(() => window.__dentalExperience.report().manualCleaning?.position > .9);

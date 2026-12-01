@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { enterStory, angular, cameraProbe, distance, mouseDrag, nativeJump, projectedFootprints, restingRaster, touchDrag } from './browser-camera-probes.mjs';
-import { DENTAL_CHAPTERS, STORY_TIMING, brushProgress } from '../src/experience/story-config.js';
+import { enterStory, angular, cameraProbe, distance, mouseDrag, nativeJump, openInterdentalCleaning, projectedFootprints, restingRaster, touchDrag } from './browser-camera-probes.mjs';
+import { DENTAL_CHAPTERS, STORY_TIMING } from '../src/experience/story-config.js';
 import { recordMolarTransition } from './record-molar-transition.mjs';
 
 const require=createRequire(import.meta.url);
@@ -105,14 +105,21 @@ try{
       const turned=await camera();
       assert.ok(angular(before.quat,turned.quat)>.2,'The partially cut tooth can be examined from the side');
       assert.equal((await read()).healthyAnatomy.amount,partial.healthyAnatomy.amount);
-      const workingAt=brushProgress(.62);
       for(const at of [.53,.56,.581,.60,STORY_TIMING.teachingSite.followSurface,STORY_TIMING.teachingSite.reseat[1],
         stage('space'),STORY_TIMING.teachingSite.contactHold[0],stage('plaque')])await seek(at);
       const film=await read();
       assert.equal(film.story.brush.visible,false);
       assert.ok(film.story.plaque.visible&&film.story.plaqueDeposition>.99);
-      await seek(.80);
-      await seek(workingAt);
+      await seek(stage('map'));
+      const map=await read();
+      assert.equal(map.map.active,true);
+      assert.equal(map.story.brush.visible,false);
+      assert.equal(map.story.cleaningProgress,0);
+      await seek(1);
+      await openInterdentalCleaning(page);
+      await page.locator('.manual-cleaning-play').click();
+      await page.waitForFunction(()=>window.__dentalExperience.report().story.brush.bentFilaments>0);
+
       const working=await read();
       assert.equal(working.healthyAnatomy.cut,0);
       assert.ok(working.story.brush.visible&&working.story.brush.bentFilaments>0);
@@ -125,12 +132,13 @@ try{
       for(const fdi of [35,36,37])assert.deepEqual(matrix(working,fdi),matrix(locating,fdi));
       await capture('04-kefka');
       const workingCamera=await camera();
-      await seek(STORY_TIMING.resultAt);
+      await page.waitForFunction(()=>window.__dentalExperience.report().manualCleaning?.phase==='result');
       assert.equal((await read()).story.brush.visible,false);
       assert.ok(angular(workingCamera.quat,(await camera()).quat)<.13,'The contact remains in view after withdrawal');
-      await seek(1);
+      await page.locator('.manual-cleaning-exit').click();
+      await page.waitForFunction(()=>!window.__dentalExperience.report().manualCleaning);
       assert.equal((await read()).crownMix,1);
-      for(const at of [.965,.92,workingAt,.790,.73,.65,.60,stage('anatomy')])await seek(at);
+      for(const at of [.965,stage('map'),.790,.73,.65,.60,stage('anatomy')])await seek(at);
       assert.equal((await read()).healthyAnatomy.layer,'pulp');
       for(const [layer,amount] of [['dentin',2],['pulp',3]]){
         await page.locator('.healthy-anatomy-layer[data-layer="'+layer+'"]').click();
@@ -152,7 +160,7 @@ try{
       assert.deepEqual(errors,[]);
       if(mobile&&output&&process.env.FFMPEG_PATH){
         await seek(stage('hero'));
-        await withoutInterface(()=>recordMolarTransition(page,join(output,'sestka-ku-kefke.mp4'),process.env.FFMPEG_PATH));
+        await withoutInterface(()=>recordMolarTransition(page,join(output,'sestka-k-mape.mp4'),process.env.FFMPEG_PATH));
       }
       console.log('Verified extraction, cut rotation, reseating, brush contact and reverse at '+viewport.width+'×'+viewport.height+
         '; centerline distance '+targetError.toFixed(4)+' mm; '+working.story.brush.bentFilaments+' bent filaments.');

@@ -1,7 +1,7 @@
 // Read-only geometric/DOM evidence for the localhost full-stage browser runner.
 // Call on a ready presentation-mode page with ?qa=1. Only normal scroll, focus,
 // keyboard and button inputs change the view. The starting chapter is restored.
-import { DENTAL_CHAPTERS, STORY_TIMING } from '../src/experience/story-config.js';
+import { DENTAL_CHAPTERS } from '../src/experience/story-config.js';
 import { nativeJump, restingRaster } from './browser-camera-probes.mjs';
 
 const captions = {
@@ -17,10 +17,9 @@ const chapters = {
   anatomy: [],
   space: ['space'],
   plaque: ['plaque'],
-  brush: [],
-  result: ['cleaned'],
+  map: [],
+  closing: [],
 };
-const annotationGroup = chapter => chapter === 'result' ? 'cleaned' : chapter;
 
 /** Executed inside the page. Derives geometry from the live *render mesh*, not
  * from the overlay's claimed world/screen coordinates or a hardcoded viewport.
@@ -442,7 +441,7 @@ export async function auditAnnotations(page) {
       visible = s.labels.filter((x) => x.on);
     check(
       `${name}: chapter, decorative noninteractive layer`,
-      s.chapter === annotationGroup(chapter) && s.decorative && s.pointerStylesClear && !s.focusableElements,
+      s.chapter === chapter && s.decorative && s.pointerStylesClear && !s.focusableElements,
       {
         chapter: s.chapter,
         decorative: s.decorative,
@@ -555,10 +554,10 @@ export async function auditAnnotations(page) {
     return s;
   };
   const go = async (id) => {
-    const at = id === 'result' ? STORY_TIMING.resultAt : DENTAL_CHAPTERS.find((x) => x.id === id)?.at;
+    const at = DENTAL_CHAPTERS.find((x) => x.id === id)?.at;
     if (!Number.isFinite(at)) throw Error(`Unmapped authored chapter ${id}`);
     await nativeJump(page, at);
-    await page.waitForFunction((ch) => window.__dentalExperience.annotations.report().chapter === ch, annotationGroup(id), {
+    await page.waitForFunction((ch) => window.__dentalExperience.annotations.report().chapter === ch, id, {
       timeout: 5000,
     });
   };

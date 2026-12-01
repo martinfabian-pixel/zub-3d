@@ -1,4 +1,4 @@
-import { DENTAL_CHAPTERS, DENTAL_STORY as story, STORY_TIMING as timing } from './story-config.js';
+import { DENTAL_CHAPTERS, DENTAL_STORY as story, INTERDENTAL_CLEANING, STORY_TIMING as timing } from './story-config.js';
 import { flightReveal } from './floating-teeth.js';
 
 const unit = p => typeof p === 'number' && !Number.isNaN(p) ? Math.max(0, Math.min(1, p)) : 0;
@@ -49,11 +49,11 @@ function sampleBrush(p, pose) {
   return unit((maxReach - keys[1][1]) / (1 - keys[1][1]));
 }
 
-function evaluate(progress, reduced, out, sceneLimit=1, openingFlight=false) {
-  const raw = unit(progress), index = indexAt(raw), ch = DENTAL_CHAPTERS[index];
-  let still = ch.reducedAt;
-  if (ch.id === 'brush' && raw >= timing.result[0]) still = timing.resultAt;
-  const p = reduced ? Math.min(still,sceneLimit) : raw;
+function evaluate(progress, reduced, out, sceneLimit=1, mode='story') {
+  const openingFlight = mode === 'opening', cleaning = mode === 'cleaning';
+  const raw = unit(progress), index = cleaning ? -1 : indexAt(raw);
+  const ch = cleaning ? INTERDENTAL_CLEANING : DENTAL_CHAPTERS[index];
+  const p = cleaning ? timing.manualCamera : reduced ? Math.min(ch.reducedAt,sceneLimit) : raw;
   out.progress = raw;
   out.sceneProgress = p;
   out.chapterIndex = index;
@@ -74,17 +74,17 @@ function evaluate(progress, reduced, out, sceneLimit=1, openingFlight=false) {
   const unfold = 1 - ramp(timing.map.close, p);
   out.mapLower = ramp(timing.map.lower, p) * unfold;
   out.mapUpper = ramp(timing.map.upper, p) * unfold;
-  out.mapSite = smooth(timing.resultAt,timing.map.lower[0],p) * (1-ramp(timing.map.upper,p));
+  out.mapSite = smooth(timing.manualCamera,timing.map.lower[0],p) * (1-ramp(timing.map.upper,p));
   out.toothExtraction = openingFlight ? 0 : sampleToothExtraction(p);
   out.locate36 = openingFlight ? 0 : ramp(site.crownLocator,p) * (1 - ramp(site.identified,p));
   const [resultStart,resultEnd] = timing.result;
   const fade = (resultEnd-resultStart)*.25;
-  out.resultVisibility = smooth(resultStart,resultStart+fade,p) * (1-smooth(resultEnd-fade,resultEnd,p));
+  out.resultVisibility = cleaning ? smooth(resultStart,resultStart+fade,raw) * (1-smooth(resultEnd-fade,resultEnd,raw)) : 0;
   out.finalSmile = ramp(timing.finalCopy,p);
   out.plaqueDeposition = ramp(story.deposition, p);
   out.plaqueVisibility = 1 - ramp(story.plaqueExit, p);
   const pose = out.brushPose ?? (out.brushPose = {});
-  out.cleaningProgress = sampleBrush(p, pose);
+  out.cleaningProgress = sampleBrush(cleaning ? raw : 0, pose);
   // Remaining fraction in the reachable subset only; NOT the full biofilm's
   // opacity. The renderer applies plaqueDeposition and a spatial bristle-reach
   // mask; sites outside that mask keep their deposited plaque even at p = 1.
@@ -97,8 +97,11 @@ function evaluate(progress, reduced, out, sceneLimit=1, openingFlight=false) {
 /** Pure absolute sampling. With an optional reusable output, no frame allocations. */
 export function sampleDentalStory(progress, out = {}) { return evaluate(progress, false, out); }
 
+/** A separate playback clock drives the bristles while the teaching site stays seated. */
+export function sampleInterdentalCleaning(clock, out = {}) { return evaluate(clock, false, out, 1, 'cleaning'); }
+
 /** The opening reuses its authored flight independently of the teaching-molar lift. */
-export function sampleOpeningDentalStory(progress, out = {}) { return evaluate(progress, false, out, 1, true); }
+export function sampleOpeningDentalStory(progress, out = {}) { return evaluate(progress, false, out, 1, 'opening'); }
 
 /** Raw scroll selects a settled view for each reduced-motion chapter. */
 export function sampleReducedDentalStory(progress, out = {}, sceneLimit=1) { return evaluate(progress, true, out, sceneLimit); }

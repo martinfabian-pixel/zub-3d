@@ -1,8 +1,8 @@
 import { createStageTypography, getStoryCopy } from './stage-typography.js';
 import { getJourneyScrollMetrics } from './scroll.js';
-import { STORY_TIMING } from './story-config.js';
+import { INTERDENTAL_CLEANING, STORY_TIMING } from './story-config.js';
 
-function createChapterPicker(stage, steps, navigate, repeatCleaning, signal) {
+function createChapterPicker(stage, steps, navigate, signal) {
   const trigger=stage.querySelector('#journey-chapter-picker');
   const label=trigger.querySelector('span');
   const options=stage.querySelector('#journey-chapter-options');
@@ -21,8 +21,7 @@ function createChapterPicker(stage, steps, navigate, repeatCleaning, signal) {
     button.type='button';button.textContent=choice.label;button.dataset.chapter=choice.id;
     button.addEventListener('click',()=>{
       close(true);
-      if(choice.id==='brush')repeatCleaning();
-      else navigate(choice.at);
+      navigate(choice.at);
     },{signal});
     options.append(button);
   }
@@ -49,28 +48,22 @@ function createChapterPicker(stage, steps, navigate, repeatCleaning, signal) {
 }
 
 /** Chapter navigation and screen-space type share the story sampler, never the camera. */
-export function createInterface({config,section,stage,signal,navigate,repeatCleaning,navigationTarget=()=>null,explore,reset,zoom,finalView:chooseFinalView}) {
+export function createInterface({config,section,stage,signal,navigate,navigationTarget=()=>null,explore,reset,zoom,finalView:chooseFinalView}) {
   const byId=id=>document.getElementById(id),steps=config.presentation.steps,help=byId('journey-help-dialog');
   const typography=createStageTypography(stage,document.querySelector('.journey-copy'));
   const canvas=byId('journey-canvas');
   const initialCanvasLabel=canvas.getAttribute('aria-label');
-  let chapterCanvasLabel=initialCanvasLabel, atlasTooth=null;
+  let chapterCanvasLabel=initialCanvasLabel, atlasTooth=null, cleaningActive=false;
   function updateCanvasLabel() {
+    if(cleaningActive){canvas.setAttribute('aria-label','Čistenie medzizubnou kefkou medzi dolnou ľavou šestkou a sedmičkou.');return;}
     const subject=atlasTooth ? `${atlasTooth.patientName} · zub ${atlasTooth.fdi}. ${atlasTooth.name}.` : chapterCanvasLabel;
     canvas.setAttribute('aria-label',subject+' Ťahaním otáčate. Šípky, + a − upravia pohľad.');
   }
   const nav=document.querySelector('.journey-steps'),buttons=[];
-  const updatePicker=createChapterPicker(stage,steps,navigate,repeatCleaning,signal);
+  const updatePicker=createChapterPicker(stage,steps,navigate,signal);
   const heroExplore=byId('journey-hero-explore'),freeExplore=byId('journey-explore');
-  const closingButton=document.createElement('button');
-  closingButton.className='outline-button journey-finale-continue';closingButton.type='button';
-  closingButton.textContent='Zobraziť mapu chrupu';closingButton.hidden=true;
-  document.querySelector('.journey-copy').append(closingButton);
-  closingButton.addEventListener('click',()=>navigate(STORY_TIMING.map.at),{signal});
-  const repeatButton=byId('journey-repeat-cleaning');
-  repeatButton.addEventListener('click',repeatCleaning,{signal});
   const modelButtons=['journey-hero-explore','journey-explore','journey-reset','journey-zoom-in','journey-zoom-out'].map(byId);
-  let index=-1,liveReady=false,smallLayout,lastPhase,lastNavIndex,lastCopy,lastResult;
+  let index=-1,liveReady=false,smallLayout,lastNavIndex,lastCopy;
   let lastExploreLabel;
   nav.replaceChildren();
   for(const [i,step] of steps.entries()) {
@@ -101,14 +94,16 @@ export function createInterface({config,section,stage,signal,navigate,repeatClea
   const close=()=>help.close();
   byId('journey-close-help').addEventListener('click',close,{signal});byId('journey-help-done').addEventListener('click',close,{signal});
   help.addEventListener('click',event=>{if(event.target===help){const r=help.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}},{signal});
-  function update({progress,ready,complete,exploring,atlasFocused=false,finalView,compact,state,reducedMotion=false}) {
+  function update({progress,ready,complete,exploring,atlasFocused=false,cleaning=false,finalView,compact,state,reducedMotion=false}) {
     const small=window.matchMedia('(max-width:700px)').matches;
     // Delayed assets and reduced-motion states use the actually rendered chapter.
     const active=state?.chapterIndex??0;
-    const step=steps[active],phase=state?.brushPose?.phase??'hidden',sceneProgress=state?.sceneProgress??0;
+    const step=steps[active],sceneProgress=state?.sceneProgress??0;
+    const changedMode=cleaningActive!==cleaning;
+    if(changedMode){cleaningActive=cleaning;updateCanvasLabel();}
     const copy=getStoryCopy(step,sceneProgress),changedChapter=index!==active;
     if(changedChapter||smallLayout!==small||lastCopy!==copy) {
-      index=active;smallLayout=small;lastPhase=undefined;lastCopy=copy;
+      index=active;smallLayout=small;lastCopy=copy;
       const lines=copy.titleLines.map(text=>{
         const line=document.createElement('span');
         line.textContent=text;
@@ -116,15 +111,17 @@ export function createInterface({config,section,stage,signal,navigate,repeatClea
       });
       byId('journey-title').replaceChildren(...lines.flatMap((line,i)=>i?[' ',line]:[line]));
       updatePicker(step.id,step.label);
-      repeatButton.hidden=step.id!=='closing';
       byId('journey-step-number').textContent=`${String(index+1).padStart(2,'0')} / ${String(steps.length).padStart(2,'0')}`;
       byId('journey-meta').textContent=step.meta;byId('journey-subject').textContent=step.subject;
       chapterCanvasLabel=step.id==='map'?'Mapa horného a dolného zubného oblúka.':'3D výučbová scéna. '+copy.title;
       updateCanvasLabel();
       buttons.forEach((button,i)=>{if(i===index)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');});
       if(liveReady)byId('journey-stage-live').textContent='Kapitola '+(index+1)+' zo '+steps.length+'. '+copy.title;
-      byId('journey-education-current').textContent=step.education??step.text;
+      byId('journey-description').textContent=copy.text;
+      const note=step.id==='plaque'?step.note:'';
+      byId('journey-note').textContent=note;byId('journey-note').hidden=!note;
     }
+    if(changedChapter||changedMode)byId('journey-education-current').textContent=cleaning?INTERDENTAL_CLEANING.education:step.education??step.text;
     // During a button journey, let a second press extend or reverse the
     // destination even before the displayed chapter has caught up.
     const target=navigationTarget(), requested=steps.findIndex(item=>item.at===target);
@@ -134,23 +131,6 @@ export function createInterface({config,section,stage,signal,navigate,repeatClea
       lastNavIndex=navIndex;
       byId('journey-mobile-previous').disabled=navIndex===0;
       byId('journey-mobile-next').disabled=atEnd;
-    }
-    if(lastPhase!==phase) {
-      lastPhase=phase;
-      const text=copy.text,note=step.id==='plaque'?step.note:'';
-      let instruction='';
-      if(step.id==='brush'&&!copy.phase) {
-        const i=phase==='align'||phase==='hidden'?0:phase==='insert'?1:2;
-        instruction=phase==='withdraw'?'Jemné vysunutie.':step.instructions[i];
-      }
-      byId('journey-description').textContent=text;
-      byId('journey-note').textContent=note;byId('journey-note').hidden=!note;
-      byId('journey-instruction').textContent=instruction;byId('journey-instruction').hidden=!instruction;
-    }
-    const result=step.id==='brush'&&sceneProgress>=STORY_TIMING.result[0]&&sceneProgress<STORY_TIMING.result[1];
-    if(lastResult!==result){
-      const labels=byId('journey-result-labels');labels.textContent=result?step.resultLabels.join('. '):'';
-      labels.setAttribute('aria-hidden',String(!result));closingButton.hidden=!result;lastResult=result;
     }
     byId('journey-final-views').hidden=step.id!=='dentition'||sceneProgress<STORY_TIMING.atlas[0]||sceneProgress>STORY_TIMING.atlas[1];
     typography.update(step,state?.progress??progress,{mobile:small,reducedMotion,free:exploring,sceneProgress});
@@ -177,5 +157,5 @@ export function createInterface({config,section,stage,signal,navigate,repeatClea
   }
   return {update,scrollTo,report:()=>typography.report(),get index(){return index;},
     setAtlasTooth(tooth){atlasTooth=tooth;updateCanvasLabel();},
-    dispose(){closingButton.remove();if(help.open)help.close();canvas.setAttribute('aria-label',initialCanvasLabel);}};
+    dispose(){if(help.open)help.close();canvas.setAttribute('aria-label',initialCanvasLabel);}};
 }

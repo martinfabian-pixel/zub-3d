@@ -138,7 +138,7 @@ export function createStoryCameraConfig(site, base, { finalView = 'smile', compa
     // pose after withdrawal keeps film, bristle contact and wiped track
     // registered to the same screen pixels in either scroll direction.
     ['plaque', STORY_TIMING.teachingSite.contactHold[0], 'cleaning', brushDirection, settings.cleaningDistanceCm],
-    ['result-hold', STORY_TIMING.return[0], 'cleaning', brushDirection, settings.cleaningDistanceCm],
+    ['plaque-hold', STORY_TIMING.map.lower[0], 'cleaning', brushDirection, settings.cleaningDistanceCm],
     ['return-opening', MathUtils.lerp(...STORY_TIMING.map.lower,.33), 'space', [.68,.29,1], 4.6],
     ['map-lower-first', STORY_TIMING.map.lower[1], 'mapLower', [.14,.12,1]],
     ['map-open', STORY_TIMING.map.hold[0], 'map', [0,0,1]],

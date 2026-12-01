@@ -7,7 +7,7 @@ const captions = {
   inner: ['Vnútorné plochy predných zubov', 'Kefku držte zvislo a robte krátke ťahy hore a dole.'],
 };
 
-export function createFullArchBrushingControls({ stage, signal, onToggle, onNext }) {
+export function createFullArchBrushingControls({ stage, signal, onToggle, onNext, onInterdental }) {
   const doc = stage.ownerDocument;
   const container = doc.createElement('div');
   container.className = 'full-arch-brushing';
@@ -21,8 +21,12 @@ export function createFullArchBrushingControls({ stage, signal, onToggle, onNext
       </div>
     </div>
     <div class="full-arch-brushing-actions">
-      <button type="button" class="primary-button full-arch-brushing-toggle">Ukážka čistenia</button>
+      <button type="button" class="primary-button full-arch-brushing-toggle" aria-expanded="false" aria-controls="brush-choices">Ukážka čistenia</button>
       <button type="button" class="outline-button full-arch-brushing-next" hidden>Ďalší záber</button>
+    </div>
+    <div id="brush-choices" class="full-arch-brushing-choices" role="group" aria-label="Výber kefky" hidden>
+      <button type="button" class="outline-button full-arch-brushing-regular">Zubná kefka</button>
+      <button type="button" class="outline-button full-arch-brushing-interdental">Medzizubná kefka</button>
     </div>
     <a class="full-arch-brushing-source" href="https://www.mouthhealthy.org/all-topics-a-z/brushing-your-teeth" target="_blank" rel="noopener" hidden>Technika podľa ADA ↗</a>`;
   stage.querySelector('.journey-copy').append(container);
@@ -31,22 +35,55 @@ export function createFullArchBrushingControls({ stage, signal, onToggle, onNext
   const caption = copy.querySelector('p');
   const toggle = container.querySelector('.full-arch-brushing-toggle');
   const next = container.querySelector('.full-arch-brushing-next');
+  const choices = container.querySelector('.full-arch-brushing-choices');
+  const regular = choices.querySelector('.full-arch-brushing-regular');
+  const interdental = choices.querySelector('.full-arch-brushing-interdental');
   const source = container.querySelector('.full-arch-brushing-source');
-  toggle.addEventListener('click', onToggle, { signal });
-  next.addEventListener('click', onNext, { signal });
   let active = false;
   let phase;
   let done = false;
 
+  function showChoices(open) {
+    choices.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+  toggle.addEventListener('click', () => {
+    if (active) onToggle();
+    else showChoices(choices.hidden);
+  }, { signal });
+  next.addEventListener('click', onNext, { signal });
+  regular.addEventListener('click', () => {
+    showChoices(false);
+    toggle.focus({preventScroll:true});
+    onToggle();
+  }, { signal });
+  interdental.addEventListener('click', () => {
+    showChoices(false);
+    onInterdental();
+  }, { signal });
+  doc.addEventListener('pointerdown', event => {
+    if (!choices.hidden && !container.contains(event.target)) showChoices(false);
+  }, { signal });
+  container.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || choices.hidden) return;
+    event.preventDefault();
+    showChoices(false);
+    toggle.focus({preventScroll:true});
+  }, { signal });
+
   return {
-    update({ visible, demo }) {
+    update({ visible, demo, interdentalReady = true }) {
       const running = Boolean(demo);
       container.hidden = !visible && !running;
+      if ((!visible || running) && !choices.hidden) showChoices(false);
+      if (interdental.disabled === interdentalReady) interdental.disabled = !interdentalReady;
       if (running !== active) {
         active = running;
         stage.toggleAttribute('data-full-brushing', active);
         copy.hidden = next.hidden = source.hidden = !active;
         toggle.textContent = active ? 'Ukončiť ukážku' : 'Ukážka čistenia';
+        if (active) toggle.removeAttribute('aria-expanded');
+        else toggle.setAttribute('aria-expanded', 'false');
       }
       if (!running) return;
       if (phase !== demo.phase) {
@@ -59,6 +96,7 @@ export function createFullArchBrushingControls({ stage, signal, onToggle, onNext
         next.textContent = done ? 'Zopakovať' : 'Ďalší záber';
       }
     },
+    focus() { if (!container.hidden) toggle.focus({preventScroll:true}); },
     dispose() {
       stage.removeAttribute('data-full-brushing');
       container.remove();

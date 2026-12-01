@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
-import { enterStory, nativeJump } from './browser-camera-probes.mjs';
+import { enterStory, nativeJump, openInterdentalCleaning } from './browser-camera-probes.mjs';
 import { DENTAL_CHAPTERS, STORY_TIMING } from '../src/experience/story-config.js';
 
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const url=process.env.DENTAL_STORY_TEST_URL||'http://127.0.0.1:4173/';
 const out=process.env.DENTAL_STORY_REVIEW_DIR;
-const brushIndex=DENTAL_CHAPTERS.findIndex(chapter=>chapter.id==='brush');
+const map=DENTAL_CHAPTERS.find(chapter=>chapter.id==='map');
 if(out)await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try {
@@ -28,8 +28,14 @@ try {
       await page.goto(new URL('?qa=1',url).href);
       await enterStory(page);
       await wait(()=>window.__dentalExperience?.report().assetsReady);
-      await page.locator('.journey-step').nth(brushIndex).click();
-      await wait(()=>{const s=window.__dentalExperience.report();return s.story.chapterId==='brush'&&Math.abs(s.renderProgress-s.storyProgress)<.00002;});
+      assert.equal(await page.locator('.journey-step').count(),8);
+      await page.locator('.full-arch-brushing-toggle').click();
+      const regular=page.locator('.full-arch-brushing-regular'),interdental=page.locator('.full-arch-brushing-interdental');
+      assert.ok(await regular.isVisible() && await interdental.isVisible(),'Both brushes are available in the same chooser');
+      await regular.click();
+      await page.locator('.full-arch-brushing-next').waitFor({state:'visible'});
+      await page.locator('.full-arch-brushing-toggle').click();
+      await page.locator('.full-arch-brushing-next').waitFor({state:'hidden'});
       if(!mobile) {
         // The saved view can be the visitor's own orbit, not just the default.
         await page.mouse.move(width*.55,height*.7);await page.mouse.down();
@@ -50,9 +56,7 @@ try {
         });
         assert.ok(errors.every(error=>error<1e-5),'The live shader in this view opens at the registered 3D working corridor');
       }
-      await wait(()=>window.__dentalExperience.report().cleaningWindow.amount===1);
-      assert.ok(await page.locator('#cleaning-window-caption').isVisible(),'The guided view explains the transparent part of tooth 37');
-      if(mobile)await windowToggle.tap();else await windowToggle.click();
+      await openInterdentalCleaning(page);
       await wait(()=>window.__dentalExperience.report().cleaningWindow.amount===0);
       const closed=await materialIds();
       if(mobile)await windowToggle.tap();else await windowToggle.click();
@@ -61,8 +65,7 @@ try {
       assert.equal(open[0],closed[0],'FDI 36 retains its opaque enamel material');
       assert.notEqual(open[1],closed[1],'Only the obstructing FDI 37 gains an optical window');
       await assertRegisteredWindow();
-      await page.locator('.manual-cleaning-start').click();
-      await wait(()=>window.__dentalExperience.report().manualCleaning?.transition==='active');
+      assert.ok(await page.locator('#cleaning-window-caption').isVisible(),'The window explains the transparent part of tooth 37');
       let s=await state();
       assert.equal(s.manualCleaning.phase,'ready');
       assert.ok(s.cleaningWindow.enabled,'A released toggle remains on when entering manual cleaning');
@@ -143,11 +146,11 @@ try {
       if(out&&mobile){await page.waitForTimeout(500);await page.screenshot({path:`${out}/03-result.png`});}
       if(mobile){
         await page.locator('.manual-cleaning-exit').tap();
-        await wait(()=>{const s=window.__dentalExperience.report();return !s.manualCleaning&&s.story.brushStoryPhase==='result';});
+        await wait(()=>{const s=window.__dentalExperience.report();return !s.manualCleaning&&s.story.chapterId==='dentition';});
         s=await state();
-        assert.ok(Math.abs(s.storyProgress-STORY_TIMING.resultAt)<.004,'Finishing manual cleaning lands on the clean contact');
-        assert.equal(s.story.cleaningProgress,1);
-        await page.getByRole('button',{name:'Zobraziť mapu chrupu'}).tap();
+        assert.equal(s.story.cleaningProgress,0);
+        assert.equal(s.story.brush.visible,false);
+        await nativeJump(page,map.at);
         await wait(()=>window.__dentalExperience.report().map.active);
         await page.locator('#journey-mobile-next').tap();
       }else{
@@ -156,7 +159,7 @@ try {
         assert.equal((await state()).manualCleaning.cleaningProgress,0);
         await page.locator('.manual-cleaning-exit').click();
         await wait(()=>window.__dentalExperience.report().manualCleaning===null);
-        s=await state();assert.ok(Math.abs(s.storyProgress-before.storyProgress)<.004);assert.equal(s.story.chapterId,'brush');
+        s=await state();assert.ok(Math.abs(s.storyProgress-before.storyProgress)<.004);assert.equal(s.story.chapterId,'dentition');
         const distance=(a,b)=>Math.hypot(...a.map((value,i)=>value-b[i]));
         assert.ok(distance(s.camera,before.camera)<.04,'The camera returns to its previous position');
         assert.ok(distance(s.target,before.target)<.04,'The camera returns to its previous orientation');
@@ -175,10 +178,19 @@ try {
       if(mobile)await atlas.tap();else await atlas.click();
       await wait(()=>{const s=window.__dentalExperience.report();return s.story.chapterId==='dentition'&&s.crownMix===1&&s.renderProgress<.00002;});
       assert.equal(await page.evaluate(()=>window.__returnedThroughOpening),false,'Returning from the finished smile does not replay startup');
-      await page.locator('.journey-step').nth(brushIndex).click();
-      await wait(()=>{const s=window.__dentalExperience.report();return s.story.chapterId==='brush'&&Math.abs(s.renderProgress-s.storyProgress)<.00002;});
-      await wait(()=>window.__dentalExperience.report().cleaningWindow.amount===1);
-      assert.equal(await windowToggle.getAttribute('aria-pressed'),'true','Returning to a new guided demonstration exposes the contact again');
+      await openInterdentalCleaning(page);
+      await page.locator('.manual-cleaning-play').click();
+      await wait(()=>window.__dentalExperience.report().manualCleaning?.automatic);
+      await wait(()=>{const s=window.__dentalExperience.report();return s.manualCleaning?.position>.1&&s.story.brush.bentFilaments>0;});
+      await wait(()=>window.__dentalExperience.report().manualCleaning?.phase==='result');
+      await wait(()=>!window.__dentalExperience.report().story.brush.visible);
+      const cleaned=(await state()).story.plaque.patches;
+      assert.ok(cleaned.some(p=>p.currentWeightedRemoval>0)&&cleaned.every(p=>p.outsideRemovedWeight===0),
+        'Playback cleans reachable surfaces and withdraws its brush');
+      await page.locator('.manual-cleaning-play').click();
+      await wait(()=>{const m=window.__dentalExperience.report().manualCleaning;return m&&!m.automatic&&m.phase==='ready';});
+      await page.locator('.manual-cleaning-exit').click();
+      await wait(()=>!window.__dentalExperience.report().manualCleaning);
       await nativeJump(page,STORY_TIMING.heroHold[0]);
       await wait(()=>window.__dentalExperience.report().story.chapterId==='hero');
       assert.equal((await state()).cleaningWindow.enabled,false,'Reverse scrolling clears the window');

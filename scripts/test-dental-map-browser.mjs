@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { DENTAL_STORY, STORY_TIMING } from '../src/experience/story-config.js';
+import { DENTAL_CHAPTERS, STORY_TIMING } from '../src/experience/story-config.js';
 import { DENTAL_ATLAS_TEETH } from '../src/experience/dental-atlas-data.js';
 import { angular, cameraProbe, enterStory, nativeJump, touchDrag } from './browser-camera-probes.mjs';
 import { recordBrowserInteraction } from './record-molar-transition.mjs';
@@ -13,6 +13,7 @@ const review = process.env.DENTAL_STORY_REVIEW_DIR;
 const webkitRun = process.env.DENTAL_MAP_WEBKIT === '1';
 const browser = webkitRun ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
 const map = STORY_TIMING.map;
+const plaqueAt = DENTAL_CHAPTERS.find(chapter=>chapter.id==='plaque').at;
 const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
 
 async function settleAt(page, progress) {
@@ -233,13 +234,10 @@ async function scrub(page, from, to, duration) {
 }
 
 async function recordMapDetail(page, target) {
-  const working = DENTAL_STORY.brush.work[0];
-  await settleAt(page, working);
-  await recordBrowserInteraction(page,join(review,'od-kefky-k-usmevu.mp4'),process.env.FFMPEG_PATH,async()=>{
+  await settleAt(page, plaqueAt);
+  await recordBrowserInteraction(page,join(review,'od-povlaku-k-usmevu.mp4'),process.env.FFMPEG_PATH,async()=>{
     await page.waitForTimeout(500);
-    await scrub(page,working,STORY_TIMING.resultAt,1800);
-    await page.waitForTimeout(300);
-    await scrub(page,STORY_TIMING.resultAt,map.lower[1],2600);
+    await scrub(page,plaqueAt,map.lower[1],2600);
     await page.waitForTimeout(350);
     await scrub(page,map.lower[1],map.at,1250);
     await page.waitForTimeout(1500);
@@ -268,7 +266,7 @@ async function reviewMap(mobile) {
     await page.goto(link.href);
     await enterStory(page);
     await page.locator('.dental-map-labels g[data-map-fdi="36"] text').waitFor({state:'visible'});
-    assert.equal(await page.locator('#journey-step-number').innerText(), '08 / 09');
+    assert.equal(await page.locator('#journey-step-number').innerText(), '07 / 08');
     assert.equal((await page.locator('#journey-chapter-picker').innerText()).trim(), 'Mapa chrupu');
     assert.equal(await page.locator('#dental-map-selected').inputValue(), '');
     assert.equal(await page.evaluate(()=>window.__dentalExperience.report().map.selectedFdi),null);
@@ -324,12 +322,13 @@ async function reviewMap(mobile) {
     await page.locator('.full-arch-focus-select').selectOption('23');
     await checkDetail(page,23);
 
-    const working = DENTAL_STORY.brush.work[0], halfLower = (map.lower[0]+map.upper[0])*.5;
-    await settleAt(page, working);
+    const halfLower = (map.lower[0]+map.upper[0])*.5;
+    await settleAt(page, plaqueAt);
     await page.locator('.dental-map-labels').waitFor({state:'hidden'});
     const before = await page.evaluate(() => window.__dentalExperience.report().story);
-    assert.equal(before.chapterId,'brush');
-    assert.ok(before.brushPose.visibility > .9);
+    assert.equal(before.chapterId,'plaque');
+    assert.equal(before.brushPose.visibility,0);
+    assert.equal(before.cleaningProgress,0);
     await settleAt(page,halfLower);
     const outward = await measure(page);
     const unfolding = await page.evaluate(() => window.__dentalExperience.report());
@@ -339,8 +338,8 @@ async function reviewMap(mobile) {
     await settleAt(page,map.at);
     assert.equal(await page.locator('#dental-map-selected').inputValue(),'');
     await settleAt(page,1);
-    assert.equal(await page.locator('#journey-step-number').innerText(),'09 / 09');
-    await page.getByRole('button',{name:'Zopakovať čistenie'}).waitFor();
+    assert.equal(await page.locator('#journey-step-number').innerText(),'08 / 08');
+    await page.locator('.full-arch-brushing-toggle').waitFor();
     await settleAt(page,halfLower);
     const inward = await measure(page);
     assert.ok(outward.pose.every((n,i)=>near(n,inward.pose[i],1e-5)), 'Camera follows the same path when scrolling backwards');

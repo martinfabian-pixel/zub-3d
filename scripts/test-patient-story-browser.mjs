@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { DENTAL_CHAPTERS, STORY_TIMING } from '../src/experience/story-config.js';
-import { enterStory, nativeJump, touchDrag } from './browser-camera-probes.mjs';
+import { DENTAL_CHAPTERS } from '../src/experience/story-config.js';
+import { enterStory, nativeJump, openInterdentalCleaning, touchDrag } from './browser-camera-probes.mjs';
 import { recordBrowserInteraction } from './record-molar-transition.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
@@ -32,7 +32,7 @@ try {
       [0, 900], [at('assembly'), 2300], [at('assembly'), 900], [at('hero'), 1800],
       [at('hero'), 650], [at('anatomy'), 2900], [at('anatomy'), 1300],
       [at('space'), 2200], [at('space'), 700], [at('plaque'), 1100],
-      [at('plaque'), 500], [STORY_TIMING.resultAt, 4100], [STORY_TIMING.resultAt, 700], [1, 2400], [1, 1100],
+      [at('plaque'), 500], [at('map'), 2600], [at('map'), 700], [1, 2400], [1, 1100],
     ];
     await recordBrowserInteraction(page, join(out, 'pribeh.mp4'), process.env.FFMPEG_PATH, () => page.evaluate(async beats => {
       const section = document.querySelector('#dental-journey').getBoundingClientRect();
@@ -56,10 +56,12 @@ try {
     await nativeJump(page, chapter.at);
     await wait(id => window.__dentalExperience.report().story.chapterId === id, chapter.id);
     await wait(id => document.querySelector('#journey-chapter-picker')?.textContent.includes(id), chapter.label);
+    const state = await page.evaluate(() => window.__dentalExperience.report());
+    assert.equal(state.manualCleaning,null);
+    assert.equal(state.story.brush.visible,false);
+    assert.equal(state.story.cleaningProgress,0);
   }
-  await picker.tap();
-  await page.locator('#journey-chapter-options').getByRole('button', { name: 'Čistenie', exact: true }).tap();
-  await wait(() => window.__dentalExperience.report().manualCleaning?.transition === 'active');
+  await openInterdentalCleaning(page);
   assert.equal(await page.locator('.manual-cleaning-grip').getAttribute('aria-valuenow'), '0');
   await page.locator('.cleaning-window-toggle').tap();
   await wait(() => window.__dentalExperience.report().cleaningWindow.amount === 1);
@@ -89,11 +91,10 @@ try {
   await wait(() => window.__dentalExperience.report().healthyAnatomy.highlight === 'pulp');
   assert.equal(await page.evaluate(() => window.__dentalExperience.report().view.desiredYaw), yaw);
   await nativeJump(page, 1);
-  await page.locator('#journey-repeat-cleaning').waitFor();
+  await page.locator('.full-arch-brushing-toggle').waitFor();
   await wait(() => window.__dentalExperience.report().crownMix === 1);
   assert.match(await picker.innerText(), /Záverečný úsmev/);
-  await page.locator('#journey-repeat-cleaning').tap();
-  await wait(() => window.__dentalExperience.report().manualCleaning?.transition === 'active');
+  await openInterdentalCleaning(page);
   assert.equal(await page.locator('.manual-cleaning-grip').getAttribute('aria-valuenow'), '0');
   assert.deepEqual(errors, []);
   console.log('Patient journey, reverse scroll, two-tap navigation, layer selection with rotation, cleaning and replay passed at 390 × 844.');

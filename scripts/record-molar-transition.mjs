@@ -4,15 +4,15 @@ import { mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { DENTAL_CHAPTERS, STORY_TIMING } from '../src/experience/story-config.js';
+import { DENTAL_CHAPTERS } from '../src/experience/story-config.js';
 
 export async function recordMolarTransition(page, output, ffmpeg) {
   const site = id => DENTAL_CHAPTERS.find(chapter => chapter.id === id).at;
   const beats = [
     { seconds: .65, at: site('hero') }, { seconds: 3, at: site('anatomy') },
     { seconds: .8, at: site('anatomy') }, { seconds: 4.3, at: site('plaque') },
-    { seconds: .65, at: site('plaque') }, { seconds: 4.3, at: STORY_TIMING.resultAt },
-    { seconds: .8, at: STORY_TIMING.resultAt },
+    { seconds: .65, at: site('plaque') }, { seconds: 4.3, at: site('map') },
+    { seconds: .8, at: site('map') },
   ];
   return recordBrowserInteraction(page, output, ffmpeg, () => page.evaluate(async beats => {
     const story = document.querySelector('#dental-journey').getBoundingClientRect();

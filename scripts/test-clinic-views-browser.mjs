@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { openInterdentalCleaning } from './browser-camera-probes.mjs';
 import { clinicViews } from '../src/experience/clinical-views.js';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
@@ -50,12 +51,12 @@ async function openClinic(context, view) {
   await page.locator('#journey-startup').waitFor({ state:'hidden', timeout:90000 });
   await page.waitForFunction(() => window.firstClinicFrame);
   const first = await page.evaluate(() => window.firstClinicFrame);
-  assert.equal(first.chapter, cleaning ? 'brush' : finale ? 'closing' : map ? 'map' : 'anatomy');
+  assert.equal(first.chapter, cleaning ? 'dentition' : finale ? 'closing' : map ? 'map' : 'anatomy');
   const picker=page.locator('#journey-chapter-picker');
-  assert.equal(await picker.innerText(), finale ? 'Záverečný úsmev' : cleaning ? 'Čistenie' : map ? 'Mapa chrupu' : 'Stavba zuba');
+  assert.equal(await picker.innerText(), finale ? 'Záverečný úsmev' : cleaning ? 'Celý chrup' : map ? 'Mapa chrupu' : 'Stavba zuba');
   if (finale) {
     assert.equal(first.progress, 1, 'The first visible frame is the settled final smile.');
-    assert.equal(await page.locator('#journey-step-number').innerText(), '09 / 09');
+    assert.equal(await page.locator('#journey-step-number').innerText(), '08 / 08');
     assert.equal(await page.locator('#journey-title').textContent(), 'Aj priestor medzi zubami patrí k čisteniu.');
     const state = await page.evaluate(() => window.__dentalExperience.report());
     assert.equal(state.crownMix, 1);
@@ -64,10 +65,12 @@ async function openClinic(context, view) {
     await page.waitForFunction(() => window.__dentalExperience.report().map.active);
     await page.locator('#journey-mobile-next').tap();
     await page.waitForFunction(() => window.__dentalExperience.report().story.finalSmile === 1);
-    await page.getByRole('button',{name:'Zopakovať čistenie',exact:true}).tap();
-    await page.waitForFunction(() => window.__dentalExperience.report().manualCleaning?.transition === 'active');
-    assert.equal(await picker.innerText(),'Čistenie');
+    await openInterdentalCleaning(page);
+    assert.equal(await page.locator('#manual-cleaning-title').innerText(),'Medzizubná kefka');
     assert.equal(await page.locator('.manual-cleaning-grip').getAttribute('aria-valuenow'),'0');
+    await page.locator('.manual-cleaning-exit').click();
+    await page.waitForFunction(() => !window.__dentalExperience.report().manualCleaning);
+    assert.equal(await picker.innerText(),'Záverečný úsmev');
     await page.locator('#journey-show-all').tap();
     await page.locator('#journey-view-anatomy').waitFor({ state:'visible' });
     assert.deepEqual(errors, []);
@@ -93,7 +96,7 @@ async function openClinic(context, view) {
     assert.equal(await page.locator('#dental-map-selected').inputValue(), '');
     assert.equal(await page.locator('#dental-map [data-map-fdi]:visible').count(), 28);
     assert.equal(await page.locator('#dental-map .dental-map-jaw:visible').count(), 2);
-    assert.equal(await page.locator('#journey-step-number').innerText(), '08 / 09');
+    assert.equal(await page.locator('#journey-step-number').innerText(), '07 / 08');
   } else {
     assert.equal(first.selected, 'pulp');
     const state = await page.evaluate(() => window.__dentalExperience.report().healthyAnatomy);
@@ -169,9 +172,14 @@ try {
   assert.equal(await options.isVisible(),false);
   assert.equal(await picker.evaluate(button=>button===document.activeElement),true);
   await picker.tap();
-  await options.getByRole('button',{name:'Čistenie',exact:true}).tap();
+  assert.equal(await options.getByRole('button').count(),8);
+  assert.equal(await options.getByRole('button',{name:'Čistenie',exact:true}).count(),0);
+  await home.keyboard.press('Escape');
+  await openInterdentalCleaning(home);
   await home.locator('.manual-cleaning-grip:not(:disabled)').waitFor({state:'visible',timeout:90000});
-  assert.equal(await picker.innerText(),'Čistenie');
+  await home.locator('.manual-cleaning-exit').click();
+  await home.locator('#manual-cleaning-title').waitFor({state:'hidden'});
+  assert.equal(await picker.innerText(),'Celý chrup');
   await picker.tap();
   await options.getByRole('button',{name:'Stavba zuba',exact:true}).tap();
   await home.locator('#healthy-anatomy').waitFor({state:'visible'});

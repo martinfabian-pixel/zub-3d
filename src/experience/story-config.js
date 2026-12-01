@@ -1,6 +1,7 @@
-// Every time below is a position on the same scroll timeline.
 const range = (a, b) => Object.freeze([a, b]);
 
+// The optional brush demonstration has its own playback clock. Its camera
+// stays at the registered plaque landmark throughout the entire stroke.
 export function brushProgress(workingProgress) {
   return .78 + (workingProgress - .48) / (.72 - .48) * (.854 - .78);
 }
@@ -33,21 +34,20 @@ export const STORY_TIMING = Object.freeze({
   }),
   result: range(.854, .868),
   resultAt: .861,
-  return: range(.868, .922),
+  return: range(.780, .884),
   map: Object.freeze({
-    lower: range(.868, .903),
-    upper: range(.888, .922),
-    hold: range(.922, .967),
-    close: range(.967, .993),
-    at: .941,
+    lower: range(.780, .851),
+    upper: range(.817, .884),
+    hold: range(.884, .958),
+    close: range(.958, .993),
+    at: .920,
   }),
-  finalClosure: range(.885, .903),
-  finalCrowns: range(.882, .911),
+  finalClosure: range(.813, .851),
+  finalCrowns: range(.808, .865),
   finalHold: range(.993, 1),
-  finalCopy: range(.967, .993),
-  manualReady: brushProgress(.504),
+  finalCopy: range(.958, .993),
   manualAt: brushProgress(.62),
-  manualCamera: brushProgress(.645),
+  manualCamera: .765,
 });
 
 const chapter = (id, label, start, end, at, reducedAt, titleLines, text, extra = {}) => Object.freeze({
@@ -63,6 +63,17 @@ export const FINAL_SMILE_COPY = Object.freeze({
   text: '',
   note: '',
 });
+
+export const INTERDENTAL_CLEANING = chapter('brush', 'Medzizubná kefka',
+  brushProgress(.48), STORY_TIMING.result[1], STORY_TIMING.manualAt, STORY_TIMING.manualAt,
+  ['Jemne tam', 'a späť.'],
+  'Na zdravom zube ukazujeme, ako kefka odstraňuje povlak.', {
+    playbackSeconds: 8,
+    instructions: Object.freeze(['Vhodná veľkosť.', 'Jemné zasunutie.', 'Pohyb tam a späť.']),
+    note: 'Priestor medzi zubami je zobrazený schematicky.',
+    resultLabels: Object.freeze(['Vyčistený povrch']),
+    education: 'S výberom vhodnej veľkosti pomôže zubný lekár alebo dentálna hygienička. Zasúvajte jemne, bez násilia. Medzizubná kefka odstraňuje povlak v dosahu štetiniek a dopĺňa bežné čistenie.',
+  });
 
 export const DENTAL_CHAPTERS = Object.freeze([
   chapter('dentition', 'Celý chrup', 0, STORY_TIMING.atlas[1], 0, 0,
@@ -82,23 +93,15 @@ export const DENTAL_CHAPTERS = Object.freeze([
       education: 'Ilustračný model zdravej dolnej stoličky ukazuje sklovinu, dentín, zubnú dreň a koreňové kanáliky.',
     }),
   chapter('space', 'Priestor', .59, .69, .680, .680,
-    ['Ktoré miesto', 'práve čistíme?'],
+    ['Kde je medzera', 'medzi zubami?'],
     'Priestor medzi dolnou ľavou šestkou a sedmičkou.', {
       education: 'Medzi dolnou šestkou a sedmičkou sa pri krčkoch zubov otvára medzizubný priestor.',
     }),
-  chapter('plaque', 'Povlak', .69, .78, .765, .765,
+  chapter('plaque', 'Povlak', .69, STORY_TIMING.map.lower[0], STORY_TIMING.manualCamera, STORY_TIMING.manualCamera,
     ['Nenápadný', 'povlak.'],
     'Na povrchu medzi zubami sa môže hromadiť povlak.', {
       note: 'Farebne zvýraznený pre názornosť.',
       education: 'Baktérie v povlaku vytvárajú z cukrov kyseliny, ktoré môžu postupne poškodzovať sklovinu. Farba zvýrazňuje tenkú vrstvu povlaku.',
-    }),
-  chapter('brush', 'Čistenie', .78, STORY_TIMING.map.lower[0], STORY_TIMING.manualAt, STORY_TIMING.manualAt,
-    ['Jemne tam', 'a späť.'],
-    'Na zdravom zube ukazujeme, ako kefka odstraňuje povlak.', {
-      instructions: Object.freeze(['Vhodná veľkosť.', 'Jemné zasunutie.', 'Pohyb tam a späť.']),
-      note: 'Priestor medzi zubami je zobrazený schematicky.',
-      resultLabels: Object.freeze(['Vyčistený povrch']),
-      education: 'S výberom vhodnej veľkosti pomôže zubný lekár alebo dentálna hygienička. Zasúvajte jemne, bez násilia. Medzizubná kefka odstraňuje povlak v dosahu štetiniek a dopĺňa bežné čistenie.',
     }),
   chapter('map', 'Mapa chrupu', STORY_TIMING.map.lower[0], STORY_TIMING.map.close[0],
     STORY_TIMING.map.at, STORY_TIMING.map.at, ['Mapa chrupu.'], ''),
@@ -114,7 +117,7 @@ export const DENTAL_STORY = Object.freeze({
   extractionOffset: Object.freeze([1.07, .63, .47]),
   gapFocus: range(.594, .680), gapRelease: STORY_TIMING.return,
   deposition: range(.690, .765),
-  plaqueExit: range(.868, .879),
+  plaqueExit: range(STORY_TIMING.map.lower[0], .802),
   brush: Object.freeze({
     appear: brushRange(.48, .502), align: brushRange(.48, .515), enter: brushRange(.515, .56),
     work: brushRange(.56, .68), withdraw: brushRange(.68, .714), fade: brushRange(.708, .72),
@@ -125,5 +128,5 @@ export const DENTAL_STORY = Object.freeze({
       [.62, .70, 1], [.64, .35, 0], [.68, 1, 1], [.714, 0, 0],
     ].map(([at, travel, stroke]) => Object.freeze([brushProgress(at), travel, stroke]))),
   }),
-  lower: range(.868, .894), upper: range(.885, .910), fullHold: STORY_TIMING.finalHold,
+  lower: range(STORY_TIMING.map.lower[0], .832), upper: range(.813, .861), fullHold: STORY_TIMING.finalHold,
 });

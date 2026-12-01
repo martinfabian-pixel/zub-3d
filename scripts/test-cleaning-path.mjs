@@ -6,7 +6,7 @@ import {BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial
 import {createCleaningPath,makePathSample,MM_TO_WORLD} from '../src/experience/cleaning-path.js';
 import {createInterdentalBrush} from '../src/experience/interdental-brush.js';
 import {createPlaque} from '../src/experience/plaque.js';
-import {sampleDentalStory} from '../src/experience/dental-story.js';
+import {sampleInterdentalCleaning} from '../src/experience/dental-story.js';
 
 const read=name=>readFile(new URL('../public/'+name,import.meta.url));
 const site=JSON.parse(await read('story-assets/site.json'));
@@ -99,7 +99,7 @@ for(const compact of [false,true]){
   let prevRemoved=0,maxBent=0,minimumFibrePlaneGap=Infinity;
   const saved=new Map(),out={};let spin=null;
   for(let i=0;i<=500;i++){
-    const s=sampleDentalStory(i/500,out);
+    const s=sampleInterdentalCleaning(i/500,out);
     brush.setPose(s.brushPose);
     film.setState({visible:true,opacity:s.plaqueDeposition,progress:s.cleaningProgress});
     const br=brush.report(),pl=film.report();
@@ -120,13 +120,13 @@ for(const compact of [false,true]){
   }
   assert.ok(maxBent>0 && minimumFibrePlaneGap>=-.0001,'Local filament-plane deflection is active and bounded.');
   for(let i=500;i>=0;i-=10){
-    const s=sampleDentalStory(i/500,out);brush.setPose(s.brushPose);
+    const s=sampleInterdentalCleaning(i/500,out);brush.setPose(s.brushPose);
     film.setState({visible:true,opacity:s.plaqueDeposition,progress:s.cleaningProgress});
     const w=film.report().patches.reduce((sum,d)=>sum+d.currentWeightedRemoval,0);
     assert.deepEqual(brush.object.position.toArray(),saved.get(i).pose);
     assert.equal(w,saved.get(i).removed,'Backscroll must reproduce the original patch mask exactly.');
   }
-  const final=sampleDentalStory(1,out);
+  const final=sampleInterdentalCleaning(1,out);
   film.setState({visible:true,progress:final.cleaningProgress,opacity:final.plaqueDeposition});
   assert.ok(film.report().initialDensityProfile.peripheral>0 && film.report().initialDensityProfile.peripheral<1);
   assert.ok(film.report().patches.every(d=>d.outsideWeight>0 && d.outsideRemovedWeight===0));
