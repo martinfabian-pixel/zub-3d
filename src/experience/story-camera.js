@@ -1,9 +1,8 @@
 import { Box3, MathUtils, Vector3 } from 'three';
-import { DENTAL_CHAPTERS, DENTAL_STORY, STORY_TIMING } from './story-config.js';
+import { CLEANING_APPROACH, DENTAL_CHAPTERS, DENTAL_STORY, STORY_TIMING } from './story-config.js';
 import { sampleToothExtraction } from './dental-story.js';
 import { flightProgress } from './floating-teeth.js';
 
-const spaceAt = DENTAL_CHAPTERS.find(chapter => chapter.id === 'space').at;
 const molarOffset = new Vector3(...DENTAL_STORY.extractionOffset);
 
 function followTeachingMolar(target, progress) {
@@ -96,16 +95,23 @@ export function createOpeningCameraOptions(base,{compact=false}={}) {
     ...flightFrames(base,settings),...molarFrames]};
 }
 
-/** Measured site coordinates and a minimum viewing distance frame the macro
- * work. On narrow viewports the timeline can back up to fit the region's
- * projected width. Both atlas modes share the teaching and map camera path.
- */
 export function createStoryCameraConfig(site, base, { finalView = 'smile', compact = false, crownsReady = true } = {}) {
   const settings = compact ? { ...base.storyCamera, ...base.storyCamera.compact } : base.storyCamera;
   const roots=finalView==='anatomy'||!crownsReady;
   const keyframes=[
     ...teachingOpeningFrames(base,settings,roots),...siteApproachFrames(),
+    // As the molar returns, pull back to its entire lower arch. The hinges
+    // open only after the tooth is seated, in either direction of travel.
+    {key:'map-arch',at:STORY_TIMING.teachingSite.reseat[1],landmark:'arch',direction:[.58,.62,1]},
+    {key:'map-lower-first',at:STORY_TIMING.map.lower[1],landmark:'mapLower',direction:[.14,.12,1],targetOffset:[0,.84,0]},
+    {key:'map-open',at:STORY_TIMING.map.hold[0],landmark:'map',direction:[0,0,1]},
+    {key:'map-hold',at:STORY_TIMING.map.hold[1],landmark:'map',direction:[0,0,1]},
   ];
+  for (const [i,key] of ['final-smile','final-hold'].entries()) {
+    const frame=archFrame(base,settings,{key,at:STORY_TIMING.finalHold[i],roots:!crownsReady});
+    if(crownsReady)frame.framing='final-smile';
+    keyframes.push(frame);
+  }
   const camera={...base.camera,keyframes,followTarget:followTeachingMolar};
   if(!site)return {landmarks:{},camera};
   // The first actual bilateral bristle contact, looking in from the cheek.
@@ -116,7 +122,6 @@ export function createStoryCameraConfig(site, base, { finalView = 'smile', compa
     row[contactKey]?.some(wall=>wall.fdi===fdi && wall.distanceMm<=site.brush.dimensionsMm.bristleRadius)));
   if(!bilateral)throw new Error('The teaching camera requires a measured bilateral brush contact.');
   const contact=new Vector3().fromArray(bilateral.position);
-  const molarWall=new Vector3().fromArray(bilateral[contactKey].find(wall=>wall.fdi===36).nearestWorld);
   const buccal = new Vector3().fromArray(site.basisWorld.buccal);
   const occlusal = new Vector3().fromArray(site.basisWorld.occlusal);
   const distal = new Vector3().fromArray(site.basisWorld['36DistalToward37']);
@@ -126,42 +131,19 @@ export function createStoryCameraConfig(site, base, { finalView = 'smile', compa
   const spaceDirection=lateral.clone().addScaledVector(occlusal, Math.tan(MathUtils.degToRad(4))).normalize().toArray();
   const brushDirection=lateral.clone().addScaledVector(occlusal, Math.tan(MathUtils.degToRad(settings.workingElevation))).normalize().toArray();
   const landmarks = {
-    molarWall: region(molarWall, new Vector3(.47, .52, .52)),
     space: region(contact, new Vector3(0.35, 0.35, 0.49)),
     cleaning: region(contact, new Vector3(0.19, 0.13, 0.21)),
   };
-  const specs = [
-    ['follow-proximal-wall', STORY_TIMING.teachingSite.followSurface, 'molarWall', spaceDirection, 5.25],
-    ['first-contact', STORY_TIMING.teachingSite.reseat[1], 'space', spaceDirection, settings.spaceDistanceCm],
-    ['space', spaceAt, 'space', spaceDirection, settings.spaceDistanceCm],
-    ['space-hold', STORY_TIMING.map.lower[0], 'space', spaceDirection, settings.spaceDistanceCm],
-    ['return-opening', MathUtils.lerp(...STORY_TIMING.map.lower,.33), 'space', [.68,.29,1], 4.6],
-    ['map-lower-first', STORY_TIMING.map.lower[1], 'mapLower', [.14,.12,1]],
-    ['map-open', STORY_TIMING.map.hold[0], 'map', [0,0,1]],
-    ['map-hold', STORY_TIMING.map.hold[1], 'map', [0,0,1]],
-  ];
-  // The macro sightlines were checked at the original working distances.
-  // On a narrow full-stage display use an off-axis lens to compose them
-  // rather than backing the camera away to fit the whole neighboring crowns.
-  keyframes.push(...specs.map(([key, at, landmark, direction, distance]) => ({
-    key, at, landmark, direction, distance,
-    // Keep space above the lower row as the upper incisors rotate into view.
-    targetOffset: landmark === 'mapLower' ? [0,.84,0] : undefined,
-    centerTarget: landmark === 'space' || landmark === 'molarWall',
-    framing: landmark === 'molarWall' ? 'space' : undefined,
-  })));
-  // The final smile is a story beat, independent of the visitor's atlas mode.
-  for (const [i,key] of ['final-smile','final-hold'].entries()) {
-    const frame=archFrame(base,settings,{key,at:STORY_TIMING.finalHold[i],roots:!crownsReady});
-    if(crownsReady)frame.framing='final-smile';
-    keyframes.push(frame);
-  }
-  // The optional brush keeps its own registered closer lens from entry to the
-  // cleaned result, while scrolling straight out of the space opens the map.
+  const {identify,gap,working}=CLEANING_APPROACH;
+  const siteFrame={landmark:'neighbors',direction:[.98,.32,.82],distance:8.2,framing:'locate-molar'};
+  const gapFrame={landmark:'space',direction:spaceDirection,distance:settings.spaceDistanceCm,centerTarget:true};
   const cleaningFrame={landmark:'cleaning', direction:brushDirection, distance:settings.cleaningDistanceCm,
     minimumFitAspect:.72, centerTarget:true};
   const cleaningCamera={...base.camera,keyframes:[
-    {...cleaningFrame,key:'cleaning',at:0}, {...cleaningFrame,key:'cleaning-hold',at:1},
+    archFrame(base,settings,{key:'cleaning-overview',at:0,roots:!crownsReady}),
+    {...siteFrame,key:'cleaning-identify',at:identify[0]}, {...siteFrame,key:'cleaning-identify-hold',at:identify[1]},
+    {...gapFrame,key:'cleaning-gap',at:gap[0]}, {...gapFrame,key:'cleaning-gap-hold',at:gap[1]},
+    {...cleaningFrame,key:'cleaning-work',at:working[0]}, {...cleaningFrame,key:'cleaning-hold',at:working[1]},
   ]};
   return { landmarks, camera, cleaningCamera };
 }

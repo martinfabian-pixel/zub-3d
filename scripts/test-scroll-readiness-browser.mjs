@@ -19,7 +19,6 @@ const geometry = {
   site: /\/story-assets\/site\.json$/,
   opening: /\/dentition-assets\/crowns\.glb$|\/prototype-assets\/molar(?:-mobile)?\.glb$/,
 };
-const studyGate = chapter('space').start - .001;
 const targetEpsilon = .003;
 
 async function holdAssets(page, paths) {
@@ -65,23 +64,6 @@ async function atChapter(page, id) {
       && Math.abs(state.progress - at) < epsilon
       && Math.abs(state.renderProgress - state.storyProgress) < .00003;
   }, { at, id, epsilon: targetEpsilon }, { timeout: 30000 });
-}
-
-async function atLoadingStop(page, maximum, id) {
-  await page.waitForFunction(({ maximum, id, epsilon }) => {
-    const state = window.__dentalExperience?.report();
-    if (!state) return false;
-    const journey = document.querySelector('#dental-journey');
-    const stage = document.querySelector('#journey-stage').getBoundingClientRect();
-    const travel = stage.height * Number.parseFloat(getComputedStyle(journey).getPropertyValue('--journey-screens'));
-    const native = -journey.getBoundingClientRect().top / travel;
-    return state.story.chapterId === id
-      && Math.abs(state.readiness.limit - maximum) < epsilon
-      && Math.abs(state.progress - maximum) < epsilon
-      && Math.abs(state.progress - native) < epsilon
-      && Math.abs(state.renderProgress - state.storyProgress) < .00003;
-  }, { maximum, id, epsilon: targetEpsilon }, { timeout: 20000 });
-  return page.evaluate(readProgress);
 }
 
 async function nativeSeek(page, progress) {
@@ -319,7 +301,7 @@ try {
     assert.equal(first.roots, 0);
     openingCamera = first.camera;
     assert.equal(await mobile.locator('#journey-title').innerText(), 'Celý chrup.');
-    assert.equal(await mobile.locator('#journey-step-number').innerText(), '01 / 07');
+    assert.equal(await mobile.locator('#journey-step-number').innerText(), '01 / 06');
 
     const checkpoints = [.182, .216, .248, .280, .316, .348];
     const forward = new Map();
@@ -346,7 +328,7 @@ try {
     await mobile.locator('#journey-mobile-next').tap();
     await atChapter(mobile, 'assembly');
     const second = await mobile.evaluate(readProgress);
-    assert.equal(await mobile.locator('#journey-step-number').innerText(), '02 / 07');
+    assert.equal(await mobile.locator('#journey-step-number').innerText(), '02 / 06');
     assert.equal(second.teeth.length, 28, 'The second chapter identifies the tooth in the rooted arch');
     assert.equal(second.roots, 28);
     assert.equal(second.crowns, 0);
@@ -356,19 +338,22 @@ try {
       'The lifted molar is the only visible tooth in the hero composition');
     await mobile.locator('#journey-mobile-next').tap();
     await atChapter(mobile, 'anatomy');
-    await overshoot(mobile);
-    const studyStop = await atLoadingStop(mobile, studyGate, 'anatomy');
-    assert.ok(site.held.length, 'The anatomical chapter works before the measured teaching site is ready');
+    await mobile.locator('#journey-mobile-next').tap();
+    await atChapter(mobile, 'map');
+    assert.ok(site.held.length, 'The map works before the optional cleaning site is ready');
+    assert.equal((await mobile.evaluate(readProgress)).teeth.length,28);
+    await mobile.locator('#journey-mobile-next').tap();
+    await atChapter(mobile, 'closing');
+    const final = await mobile.evaluate(readProgress);
+    assert.equal(final.assetsReady,false);
     site.release();
     await mobile.waitForFunction(() => window.__dentalExperience.report().assetsReady, null, { timeout: 90000 });
     await mobile.waitForTimeout(350);
     const afterSite = await mobile.evaluate(readProgress);
-    assert.ok(Math.abs(afterSite.scrollY - studyStop.scrollY) <= 2,
-      'Releasing the teaching site does not replay the native scroll');
-    await mobile.locator('#journey-mobile-next').tap();
-    await atChapter(mobile, 'space');
-    const spaced = await mobile.evaluate(readProgress);
-    assert.ok([35, 36, 37].every(fdi => spaced.teeth.includes(fdi)), 'All three teaching teeth render at the contact site');
+    assert.ok(Math.abs(afterSite.scrollY - final.scrollY) <= 2,
+      'Releasing the cleaning site keeps the final smile and native scroll position');
+    await mobile.locator('#journey-mobile-previous').tap();
+    await atChapter(mobile, 'map');
     await mobile.locator('#journey-mobile-previous').tap();
     await atChapter(mobile, 'anatomy');
     assert.equal((await mobile.evaluate(readProgress)).shaderErrors, 0);
@@ -422,11 +407,11 @@ try {
       'Button navigation passes through intermediate positions while locating 36');
     await desktop.locator('#journey-mobile-previous').click();
     await atChapter(desktop, 'dentition');
-    await nativeSeek(desktop, chapter('space').at);
-    await atChapter(desktop, 'space');
+    await nativeSeek(desktop, chapter('map').at);
+    await atChapter(desktop, 'map');
     await watchCinematicOnLoad(desktop);
     await desktop.reload({ waitUntil: 'domcontentloaded' });
-    await atChapter(desktop, 'space');
+    await atChapter(desktop, 'map');
     await waitForLesson(desktop);
     assert.equal(await desktop.evaluate(() => window.__sawCinematicOnLoad), false,
       'Reloading returns to the lesson without replaying the cinematic');

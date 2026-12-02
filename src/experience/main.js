@@ -11,8 +11,8 @@ import { createScrollReadiness } from './scroll-readiness.js';
 import { createNavigationMotion } from './navigation-motion.js';
 import { createInterface } from './interface.js';
 import { clinicViews, createClinicShare, readClinicView } from './clinical-views.js';
-import { sampleDentalStory, sampleInterdentalCleaning, sampleOpeningDentalStory, sampleReducedDentalStory } from './dental-story.js';
-import { DENTAL_STORY, INTERDENTAL_CLEANING, STORY_TIMING } from './story-config.js';
+import { sampleDentalStory, sampleInterdentalApproach, sampleInterdentalCleaning, sampleOpeningDentalStory, sampleReducedDentalStory } from './dental-story.js';
+import { CLEANING_APPROACH, DENTAL_STORY, INTERDENTAL_CLEANING, STORY_TIMING } from './story-config.js';
 import { createIntroCameraOptions, createOpeningCameraOptions, createStoryCameraConfig } from './story-camera.js';
 import { createCleaningPath, makePathSample } from './cleaning-path.js';
 import { createInterdentalBrush } from './interdental-brush.js';
@@ -59,7 +59,8 @@ export function createExperience(configuration=experienceConfig) {
   let renderer,scene,arch,lighting,rig,controls,scroll,adaptive,observer,hero,atlas,upperMolar;
   let site,plaque,brush,path,view,annotations,heroAnatomy,fullArchAnatomy,mapUI;
   let studyReady=false,flightReady=false,crownsReady=false,storyReady=false;
-  const studyLimit=config.presentation.steps.find(step=>step.id==='space').start-.001;
+  const anatomyLimit=config.presentation.steps.find(step=>step.id==='anatomy').start-.001;
+  let cleaningLoadError=null;
   const scrollReadiness=createScrollReadiness(0);
   const navigationTarget=()=>focusOrigin?.next??scrollReadiness.pendingTarget??navigationMotion?.target??null;
   const historyEntry=performance.getEntriesByType('navigation')[0]?.type;
@@ -86,6 +87,8 @@ export function createExperience(configuration=experienceConfig) {
   const manualCleaning=createManualCleaning(),manualState={brushPose:{}},manualResultPose={};
   const manualStart=makePathSample(),manualEnd=makePathSample();
   const manualPointA=new THREE.Vector3(),manualPointB=new THREE.Vector3(),manualGripPoint=new THREE.Vector3();
+  const lessonOffset=new THREE.Vector3(),lessonFrom=new THREE.Spherical(),lessonTo=new THREE.Spherical();
+  const lessonPose={position:new THREE.Vector3(),target:new THREE.Vector3()};
   let manual=null,manualPointer=null,manualClock=0,manualAxis={x:1,y:0,lengthSq:1};
   let cleaningWindow,cleaningTimeline,windowEnabled=false,windowChoice=null;
   let inspectionProgress=0,manualProgress=0,manualChapter=null,finalView='smile';
@@ -138,7 +141,8 @@ export function createExperience(configuration=experienceConfig) {
     restoreMapPicker=fullArchFocus.fromMap;
     returnToArch();
   },onContinue:continueFromAtlas});
-  const brushingControls=createFullArchBrushingControls({stage,signal,onToggle:toggleFullBrushing,onNext:nextBrushingPhase,onInterdental:startManualCleaning});
+  const brushingControls=createFullArchBrushingControls({stage,signal,onToggle:toggleFullBrushing,onNext:nextBrushingPhase,
+    onInterdental:startManualCleaning,onRetryInterdental:()=>prepareCleaning(requestCleaningSite())});
 
   function canBrushFullArch() {
     const openingSmile=dentalState.chapterId==='dentition'&&finalView==='smile'&&atlasCoverage(dentalState.sceneProgress)===1;
@@ -278,7 +282,7 @@ export function createExperience(configuration=experienceConfig) {
   function continueFromAtlas(){navigate(STORY_TIMING.anatomy.enamel[0]);}
   function beyondFocusedOverview(at) {
     if(!fullArchFocus.fromMap)return at>STORY_TIMING.atlas[1];
-    const start=reducedMotion?STORY_TIMING.map.lower[0]:STORY_TIMING.map.hold[0];
+    const start=reducedMotion?STORY_TIMING.map.start:STORY_TIMING.map.hold[0];
     return at<start||at>=STORY_TIMING.map.close[0];
   }
   function atlasOverviewPose(){return focusLeavesStory?rig.pose:view.poseWithOffsets(rig.pose,focusOrigin.view);}
@@ -313,10 +317,27 @@ export function createExperience(configuration=experienceConfig) {
     requestRender();
   }
   function manualCameraPose() {
-    const pose=rig.setProgress(STORY_TIMING.manualCamera,{reducedMotion:false,timeline:cleaningTimeline});
-    view.setStoryPose(pose);
-    const radius=Math.max(1.1,pose.position.distanceTo(pose.target)*Math.tan(THREE.MathUtils.degToRad(config.camera.fov/2))*.68);
-    lighting?.update(pose.target,radius);
+    const pose=rig.setProgress(manual.approach,{reducedMotion:false,timeline:cleaningTimeline});
+    const blend=THREE.MathUtils.smootherstep(manual.approach,0,CLEANING_APPROACH.identify[0]);
+    const origin=manual.origin;
+    if(blend<1){
+      lessonFrom.setFromVector3(lessonOffset.subVectors(origin.position,origin.target));
+      lessonTo.setFromVector3(lessonOffset.subVectors(pose.position,pose.target));
+      const turn=Math.atan2(Math.sin(lessonTo.theta-lessonFrom.theta),Math.cos(lessonTo.theta-lessonFrom.theta));
+      const radius=Math.exp(THREE.MathUtils.lerp(Math.log(lessonFrom.radius),Math.log(lessonTo.radius),blend));
+      lessonPose.target.copy(origin.target).lerp(pose.target,blend);
+      lessonOffset.setFromSpherical(lessonTo.set(radius,
+        THREE.MathUtils.lerp(lessonFrom.phi,lessonTo.phi,blend),lessonFrom.theta+turn*blend));
+      lessonPose.position.copy(lessonPose.target).add(lessonOffset);
+      lessonPose.screenX=THREE.MathUtils.lerp(origin.screenX,pose.screenX,blend);
+      lessonPose.screenY=THREE.MathUtils.lerp(origin.screenY,pose.screenY,blend);
+      lessonPose.opticalZoom=THREE.MathUtils.lerp(origin.opticalZoom,pose.opticalZoom,blend);
+      const sensor=rig.camera.view;
+      rig.camera.zoom=lessonPose.opticalZoom;
+      rig.camera.setViewOffset(sensor.fullWidth,sensor.fullHeight,
+        (.5-lessonPose.screenX)*sensor.fullWidth,(.5-lessonPose.screenY)*sensor.fullHeight,sensor.fullWidth,sensor.fullHeight);
+      applyCameraPose(lessonPose);
+    }else applyCameraPose(pose);
   }
   function startManualCleaning({instant=false}={}) {
     if(!studyReady||manual||brushingRun||!canBrushFullArch())return;
@@ -325,12 +346,15 @@ export function createExperience(configuration=experienceConfig) {
     cancelNavigation();
     manual={phase:instant||reducedMotion?'active':'entering',began:performance.now(),
       resume:progress,wasExploring:exploring,savedView:instant?neutralView:view.captureDisplayed(),resultAt:0,
-      automatic:false,playTime:0,pendingNavigation:null};
+      origin:captureAtlasPose(),approach:instant||reducedMotion?1:0,
+      automatic:false,playTime:0,pendingNavigation:null,exitPose:{},
+      lastPose:{visibility:0,alignment:0,insertion:0,stroke:0},cleaningProgress:0};
     leaveExplore();interaction=false;controls.enabled=false;
+    view.restore(neutralView,{instant:true});
     manualCleaning.reset();
-    sampleInterdentalCleaning(STORY_TIMING.manualAt,manualState);
+    sampleInterdentalApproach(manual.approach,manualState);
     brushingControls.update({visible:false});
-    document.querySelector('#journey-annotations').hidden=true;
+    document.querySelector('#journey-annotations').hidden=false;
     manualClock=0;manualPointer=null;
     updateUI();requestRender();
   }
@@ -347,6 +371,9 @@ export function createExperience(configuration=experienceConfig) {
     if(next!==null)manual.pendingNavigation=next;
     if(manual.phase==='returning')return;
     manualPointer=null;manualCleaning.endDrag();
+    manual.returnFrom=manual.approach;
+    Object.assign(manual.exitPose,manual.lastPose);
+    windowEnabled=false;windowChoice=null;
     manual.phase='returning';manual.began=performance.now();requestRender();
   }
   function finishManualCleaning() {
@@ -361,8 +388,6 @@ export function createExperience(configuration=experienceConfig) {
     ui.scrollTo(saved.resume,true);applyState(saved.resume,true);
     view.restore(saved.savedView,{instant:true});
     view.update(performance.now());
-    canvas.style.opacity='';
-    if(!reducedMotion)canvas.animate([{opacity:0},{opacity:1}],{duration:160});
     manualUI.update({chapterId:dentalState.chapterId,ready:studyReady,active:false});
     updateUI();requestRender();
     if(saved.pendingNavigation!==null)navigate(saved.pendingNavigation);
@@ -607,10 +632,11 @@ export function createExperience(configuration=experienceConfig) {
     const teeth=arch?.report()??[];
     return {
       progress,storyProgress,renderProgress,sceneProgress:Number(canvas.dataset.sceneProgress),stage:canvas.dataset.stage,
-      readiness:{limit:scrollReadiness.limit,pendingTarget:scrollReadiness.pendingTarget,study:studyReady,flight:flightReady,crowns:crownsReady},
+      readiness:{limit:scrollReadiness.limit,pendingTarget:scrollReadiness.pendingTarget,study:studyReady,flight:flightReady,crowns:crownsReady,cleaningError:cleaningLoadError?.message},
       cleaningWindow:{enabled:windowEnabled,amount:cleaningWindow?.amount??0},
       opening:openingShot?{...openingShot}:null,
       manualCleaning:manual?{active:true,transition:manual.phase,automatic:manual.automatic,
+        approach:manual.approach,approachStage:manual.approachStage??'context',
         position:manual.automatic?manualState.brushInsertion:manualCleaning.state.position,
         target:manualCleaning.state.target,phase:manual.displayPhase??'ready',cleaningProgress:manual.automatic?manualState.cleaningProgress:manualCleaning.state.cleaningProgress,
         travelled:manualCleaning.state.travelled,passes:manualCleaning.state.completedPasses}:null,
@@ -642,29 +668,28 @@ export function createExperience(configuration=experienceConfig) {
   function renderManual(now) {
     if(!manual)return;
     const elapsed=now-manual.began;
-    const fade=reducedMotion?1:THREE.MathUtils.clamp(elapsed/150,0,1);
-    if(manual.phase==='returning'){
-      if(fade===1){finishManualCleaning();return;}
-      canvas.style.opacity=String(1-fade);requestRender();return;
-    }
-    if(manual.phase==='entering'){
-      if(fade<1){canvas.style.opacity=String(1-fade);requestRender();return;}
-      manual.phase='active';
-      if(!reducedMotion)canvas.animate([{opacity:0},{opacity:1}],{duration:160});
-    }
-    if(!manual.prepared){
-      manual.prepared=true;
-      arch.setState(manualState);
-      manualCameraPose();
-      view.restore(neutralView,{instant:true});
-      view.update(now);
-      canvas.style.opacity='';
-    }
     const dt=manualClock?Math.min(.1,Math.max(0,(now-manualClock)/1000)):0;
     manualClock=now;
-    const state=manualCleaning.update(dt);
-    let pose=state.pose,phase=state.phase,cleaningProgress=state.cleaningProgress;
-    if(manual.automatic){
+    if(manual.phase==='returning'){
+      const duration=Math.max(700,CLEANING_APPROACH.durationMs*manual.returnFrom);
+      const amount=reducedMotion?1:THREE.MathUtils.smootherstep(elapsed,0,duration);
+      manual.approach=manual.returnFrom*(1-amount);
+      if(amount===1){finishManualCleaning();return;}
+    }else if(manual.phase==='entering'){
+      manual.approach=THREE.MathUtils.clamp(elapsed/CLEANING_APPROACH.durationMs,0,1);
+      if(manual.approach===1)manual.phase='active';
+    }
+    sampleInterdentalApproach(manual.approach,manualState);
+    if(manual.drawnApproach!==manual.approach){
+      arch.setFinalView('smile',1);
+      arch.setState(manualState);
+      manualCameraPose();
+      view.update(now);
+      manual.drawnApproach=manual.approach;
+    }
+    const state=manual.phase==='active'?manualCleaning.update(dt):manualCleaning.state;
+    let pose=manualState.brushPose,phase=state.phase,cleaningProgress=manual.cleaningProgress;
+    if(manual.phase==='active'&&manual.automatic){
       // Use the original measured brush path on a demonstration clock.
       // Its elapsed time never changes the scroll position or chapter.
       manual.playTime=Math.min(INTERDENTAL_CLEANING.playbackSeconds,manual.playTime+dt);
@@ -673,23 +698,35 @@ export function createExperience(configuration=experienceConfig) {
       pose=manualState.brushPose;cleaningProgress=manualState.cleaningProgress;
       phase=at>=STORY_TIMING.result[0]?'result':at>=DENTAL_STORY.brush.work[0]?'clean':
         at>=DENTAL_STORY.brush.enter[0]?'insert':'ready';
-    }else if(phase==='result'){
-      if(!manual.resultAt)manual.resultAt=now;
-      pose=sampleManualResultBrush(state.pose,now-manual.resultAt,reducedMotion,manualResultPose);
+    }else if(manual.phase==='active'){
+      pose=state.pose;cleaningProgress=state.cleaningProgress;
+      if(phase==='result'){
+        if(!manual.resultAt)manual.resultAt=now;
+        pose=sampleManualResultBrush(state.pose,now-manual.resultAt,reducedMotion,manualResultPose);
+      }
+    }else if(manual.phase==='returning'){
+      pose=sampleManualResultBrush(manual.exitPose,elapsed,reducedMotion,manualResultPose);
     }
+    manual.cleaningProgress=cleaningProgress;
     manual.displayPhase=phase;
+    manual.approachStage=manual.approach<CLEANING_APPROACH.gap[0]?'context':
+      manual.approach<CLEANING_APPROACH.working[0]?'gap':'working';
     brush.setPose(pose);
-    plaque.setState({visible:true,opacity:1,progress:cleaningProgress});
+    Object.assign(manual.lastPose,pose);
+    plaque.setState({visible:manualState.plaqueVisibility>0,
+      opacity:manualState.plaqueDeposition*manualState.plaqueVisibility,progress:cleaningProgress});
     const grip=updateManualProjection();
-    manualUI.update({active:true,phase,automatic:manual.automatic,windowAvailable:true,windowEnabled,
+    manualUI.update({active:true,phase,automatic:manual.automatic,transition:manual.phase,approachStage:manual.approachStage,
+      windowAvailable:manual.phase==='active',windowEnabled,
       started:state.furthestInsertion>.005||state.position>.005,gripX:grip.x,gripY:grip.y,
       position:state.position,canDrag:manual.phase==='active',angle:Math.atan2(manualAxis.y,manualAxis.x)*180/Math.PI});
     arch.updateView(rig.camera);
     const windowMoving=updateCleaningWindow(now);
-    try{renderer.info.reset();renderer.render(scene,rig.camera);renderedFrames++;}
-    catch(error){showError('3D zobrazenie sa nepodarilo vykresliť.',error);return;}
-    canvas.dataset.frameCount=String(renderedFrames);
-    if((manual.automatic&&manual.playTime<INTERDENTAL_CLEANING.playbackSeconds)||state.moving||state.dragging||windowMoving||(phase==='result'&&pose.visibility>0))requestRender();
+    annotations?.update({state:manualState,camera:rig.camera,brush,cleaningApproach:
+      manual.approach>=CLEANING_APPROACH.gap[0]&&manual.approach<=CLEANING_APPROACH.gap[1]});
+    canvas.dataset.sceneProgress=manual.approach.toFixed(6);
+    if(!drawScene())return;
+    if(manual.phase!=='active'||(manual.automatic&&manual.playTime<INTERDENTAL_CLEANING.playbackSeconds)||state.moving||state.dragging||windowMoving||(phase==='result'&&pose.visibility>0))requestRender();
     else {manualClock=0;lastFrame=0;}
   }
   function drawScene(){
@@ -757,7 +794,7 @@ export function createExperience(configuration=experienceConfig) {
       const finale=pendingClinicView===clinicViews.smile;
       const map=pendingClinicView===clinicViews.map;
       const cleaning=pendingClinicView===clinicViews.cleaning;
-      if(!openingComplete||((cleaning||finale||map)&&!studyReady))return;
+      if(!openingComplete||!heroAnatomy||(cleaning&&!studyReady))return;
       pendingClinicView=null;
       if(finale||map){
         restoreStoryPosition(map?STORY_TIMING.map.at:STORY_TIMING.finalHold[1]);
@@ -860,7 +897,7 @@ export function createExperience(configuration=experienceConfig) {
       lighting?.update(atlasPose.target,radius);
     }
     const brushingMoving=updateFullBrushing(now);
-    brushingControls.update({visible:canBrushFullArch(),demo:brushingRun?.demo,interdentalReady:studyReady});
+    brushingControls.update({visible:canBrushFullArch(),demo:brushingRun?.demo,interdentalReady:studyReady,interdentalFailed:Boolean(cleaningLoadError)});
     const brushingFrameTarget=profile.compact
       ?THREE.MathUtils.smoothstep(Math.abs(brushingRun?.demo?.viewYaw??0),1.02,2.3)
       :0;
@@ -919,7 +956,7 @@ export function createExperience(configuration=experienceConfig) {
     rig.resize(width,height);
     fittedRig=rig;
     if(playOpening&&!openingComplete){requestRender();return;}
-    if(manual){if(manual.prepared){manualCameraPose();view.update(performance.now());}requestRender();return;}
+    if(manual){manualCameraPose();view.update(performance.now());requestRender();return;}
     applyState(exploring?inspectionProgress:dentalState.progress,true);
     if(focusOrigin)fullArchFocus.refit(rig,atlasFraming(),performance.now(),reducedMotion,
       fullArchFocus.returning?atlasOverviewPose():null);
@@ -988,12 +1025,9 @@ export function createExperience(configuration=experienceConfig) {
   function installStoryRig() {
     const landmarks={...arch.landmarks,smile:crownsReady?arch.landmarks.smile:arch.landmarks.full};
     for(const name of ['smile','anatomy']){
-      const cameraConfig=createStoryCameraConfig(site,config,{finalView:name,compact:profile.compact,crownsReady});
+      const cameraConfig=createStoryCameraConfig(null,config,{finalView:name,compact:profile.compact,crownsReady});
       const cameraLandmarks={...landmarks,...cameraConfig.landmarks};
       finalTimelines[name]=createTimeline({landmarks:cameraLandmarks,cameraOptions:cameraConfig.camera});
-      if(name==='smile'&&cameraConfig.cleaningCamera){
-        cleaningTimeline=createTimeline({landmarks:cameraLandmarks,cameraOptions:cameraConfig.cleaningCamera});
-      }
     }
     const previous=rig;
     rig=createJourneyCamera({timeline:finalTimelines.smile,alternateTimeline:finalTimelines.anatomy,config,camera:previous.camera,sampleOnly:true});
@@ -1007,25 +1041,67 @@ export function createExperience(configuration=experienceConfig) {
   function publishStoryReadiness(){
     storyReady=crownsReady&&studyReady&&openingComplete;
     canvas.dataset.assetsReady=String(storyReady);
-    advanceScrollLimit(!crownsReady||!openingComplete?0:!studyReady?studyLimit:1);
+    const limit=!crownsReady||!openingComplete?0:heroAnatomy?1:anatomyLimit;
+    if(limit>scrollReadiness.limit)advanceScrollLimit(limit);
+    else {updateUI();requestRender();}
+  }
+  const alive=()=>!disposed&&!contextLost;
+  const settled=promise=>promise.then(value=>({value}),error=>({error}));
+  // Yield each batch to the existing renderer, including when its frame was queued later.
+  const afterPaint=()=>new Promise(resolve=>{
+    if(!alive()){resolve();return;}
+    let timer;
+    const raf=requestAnimationFrame(()=>{timer=setTimeout(done,0);});
+    function done(){
+      cancelAnimationFrame(raf);clearTimeout(timer);
+      signal.removeEventListener('abort',done);
+      resolve();
+    }
+    signal.addEventListener('abort',done,{once:true});
+  });
+  function requestCleaningSite(){
+    return settled(loadStoryData(config,config.assetsStory.site,signal));
+  }
+  async function prepareCleaning(siteRequest){
+    cleaningLoadError=null;
+    requestRender();
+    let candidateBrush,candidatePlaque,candidateWindow;
+    try {
+      const {value,error}=await siteRequest;
+      if(!alive())return false;
+      if(error)throw error;
+      const brushPath=createCleaningPath(value);
+      candidateBrush=createInterdentalBrush({path:brushPath,compact:profile.compact,options:config.brush});
+      await afterPaint();
+      if(!alive())return false;
+      candidatePlaque=createPlaque({site:value,path:brushPath,arch,compact:profile.compact,options:config.plaque});
+      const cameraConfig=createStoryCameraConfig(value,config,{compact:profile.compact,crownsReady});
+      const timeline=createTimeline({landmarks:{...arch.landmarks,...cameraConfig.landmarks},cameraOptions:cameraConfig.cleaningCamera});
+      candidateWindow=createCleaningWindow(arch.teeth.get(37),brushPath);
+      annotations.setTeachingSite(value);
+      scene.add(candidateBrush.object,candidatePlaque.object);
+      brush=candidateBrush;plaque=candidatePlaque;cleaningWindow=candidateWindow;
+      path=brushPath;site=value;cleaningTimeline=timeline;studyReady=true;
+      Object.assign(controller,{site,plaque,brush,path});
+      void cleaningWindow.prewarm(renderer,rig.camera,scene).catch(error=>console.warn('Cleaning window warm-up:',error));
+      publishStoryReadiness();
+      return true;
+    } catch(error) {
+      if(!alive())return false;
+      cleaningLoadError=error;
+      if(pendingClinicView===clinicViews.cleaning){
+        showError('Ukážku medzizubnej kefky sa nepodarilo načítať. Skúste to znova.',error);
+      }
+      requestRender();
+      return false;
+    } finally {
+      if(!studyReady){
+        candidateWindow?.dispose();candidatePlaque?.dispose();candidateBrush?.dispose();
+      }
+    }
   }
   let releaseOpeningWork;
   async function loadStoryStages(siteRequest) {
-    const alive=()=>!disposed&&!contextLost;
-    const settled=promise=>promise.then(value=>({value}),error=>({error}));
-    // Yield each batch to the existing renderer. Run work after its paint,
-    // including when the renderer's RAF was queued later than this callback.
-    const afterPaint=()=>new Promise(resolve=>{
-      if(!alive()){resolve();return;}
-      let timer;
-      const raf=requestAnimationFrame(()=>{timer=setTimeout(done,0);});
-      function done(){
-        cancelAnimationFrame(raf);clearTimeout(timer);
-        signal.removeEventListener('abort',done);
-        resolve();
-      }
-      signal.addEventListener('abort',done,{once:true});
-    });
     const atlasRequest=settled(loadModel(config,profile.compact?config.assets.compact:config.assets.desktop,signal));
     const upperRequest=settled(loadModel(config,profile.compact?config.assets.upperCompact:config.assets.upperDesktop,signal));
     const crownRequest=settled(loadCrownAtlas(config,signal));
@@ -1071,21 +1147,8 @@ export function createExperience(configuration=experienceConfig) {
       await afterPaint();
       if(!alive())return;
       heroAnatomy=createHeroAnatomy({arch});
-      // The clinical links can need these models on their very first frame.
-      const {value,error}=await siteRequest;
-      if(!alive())return;
-      if(error)throw error;
-      path=createCleaningPath(value);
-      brush=createInterdentalBrush({path,compact:profile.compact,options:config.brush});
-      await afterPaint();
-      if(!alive())return;
-      plaque=createPlaque({site:value,path,arch,compact:profile.compact,options:config.plaque});
-      cleaningWindow=createCleaningWindow(arch.teeth.get(37),path);
-      void cleaningWindow.prewarm(renderer,rig.camera,scene).catch(error=>console.warn('Cleaning window warm-up:',error));
-      annotations.setTeachingSite(value);
-      scene.add(brush.object,plaque.object);
-      site=value;studyReady=true;
-      installStoryRig();publishStoryReadiness();
+      publishStoryReadiness();
+      void prepareCleaning(siteRequest);
       const mayWarmLesson=async()=>{
         await afterPaint();
         return alive()&&!manual&&!interaction&&!scrolling&&!navigationMotion&&!fullArchFocus.engaged&&!brushingRun;
@@ -1111,7 +1174,7 @@ export function createExperience(configuration=experienceConfig) {
       ({renderer,scene}=createScene(canvas,config,profile));
       renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{shaderError=true;console.error('Dental shader:',gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment));};
       observer=new ResizeObserver(resize);observer.observe(canvas);resize();
-      const siteRequest=loadStoryData(config,config.assetsStory.site,signal).then(value=>({value}),error=>({error}));
+      const siteRequest=requestCleaningSite();
       const results=await Promise.allSettled([
         loadManifest(config,signal),
         loadModel(config,profile.compact?config.assets.heroCompact:config.assets.heroDesktop,signal,(percent)=>{if(!disposed&&!contextLost)message.textContent=percent===null?'Načítavam zub…':`Načítavam zub… ${percent} %`;}),

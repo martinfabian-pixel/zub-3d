@@ -9,7 +9,7 @@ import { createSmileLayout } from '../src/experience/smile-layout.js';
 import { createOcclusalMap } from '../src/experience/occlusal-map.js';
 import { createCleaningPath } from '../src/experience/cleaning-path.js';
 import { sampleDentalStory, sampleInterdentalCleaning, sampleOpeningDentalStory, sampleReducedDentalStory } from '../src/experience/dental-story.js';
-import { DENTAL_CHAPTERS, DENTAL_STORY, STORY_TIMING, brushProgress } from '../src/experience/story-config.js';
+import { CLEANING_APPROACH, DENTAL_CHAPTERS, DENTAL_STORY, STORY_TIMING, brushProgress } from '../src/experience/story-config.js';
 
 // Real measured proximal site with small mock landmark boxes. The browser tests
 // independently check actual tooth occlusion and the visible camera framing.
@@ -59,9 +59,6 @@ function yaw(pose) {
   const offset = pose.position.clone().sub(pose.target);
   return Math.atan2(offset.x, offset.z);
 }
-function angleDifference(a, b) {
-  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
-}
 function close(a, b, tolerance, message) {
   assert.ok(Math.abs(a - b) <= tolerance, `${message}: ${a} vs ${b}`);
 }
@@ -73,6 +70,9 @@ for (const compact of [false, true]) {
   const allLandmarks = { ...landmarks, ...composed.landmarks };
   const timeline = createTimeline({ landmarks: allLandmarks, cameraOptions });
   const cleaningTimeline = createTimeline({landmarks:allLandmarks,cameraOptions:composed.cleaningCamera});
+  const withoutCleaning=createStoryCameraConfig(null,experienceConfig,{compact});
+  assert.deepEqual(withoutCleaning.camera.keyframes,cameraOptions.keyframes,'Availability of optional site data cannot change a story camera stop');
+  const independent=createTimeline({landmarks,cameraOptions:withoutCleaning.camera});
   const openingOptions = createOpeningCameraOptions(experienceConfig, { compact });
   const opening = createTimeline({ landmarks, cameraOptions: openingOptions });
   const sample = progress => timeline.sample(progress, aspect);
@@ -105,7 +105,7 @@ for (const compact of [false, true]) {
       'The crown handover cannot introduce a lens or framing change');
   }
   const locate = sample(chapterAt('assembly'));
-  const {identify,identified,lift,reseat,smileTurn,crownLocator,followSurface}=STORY_TIMING.teachingSite;
+  const {identify,identified,lift,reseat,smileTurn,crownLocator}=STORY_TIMING.teachingSite;
   const surveyed=sample(crownLocator[1]);
   assert.ok(yaw(surveyed)-yaw(atlas)>.78, 'The full smile first turns to expose the molar in its arch');
   assert.equal(sampleDentalStory(crownLocator[1]).assemblyCrownCoverage,1);
@@ -140,8 +140,9 @@ for (const compact of [false, true]) {
         `Camera ${key} stays continuous across chapter boundary ${boundary}`);
     }
   }
-  const start = cleaningTimeline.sample(STORY_TIMING.manualCamera, aspect);
-  const contact=sample(chapterAt('space')).target;
+  const optional=p=>cleaningTimeline.sample(p,aspect);
+  const start = optional(1);
+  const contact=optional(CLEANING_APPROACH.gap[0]).target;
   const row=site.brush.centerline.find(point=>new Vector3(...point.position).distanceTo(contact)<1e-6);
   assert.ok(row,'The camera arrives on the measured brush centerline');
   const contacts=compact?row.contactsMobile:row.contacts;
@@ -149,12 +150,25 @@ for (const compact of [false, true]) {
     wall.distanceMm<=site.brush.dimensionsMm.bristleRadius)), 'The landmark has bilateral bristle contact');
   assert.ok(start.target.distanceTo(contact)<1e-8,
     'The working head and incoming surface approach share one physical focus');
-  const carryingOffset=new Vector3(...DENTAL_STORY.extractionOffset).multiplyScalar(sampleDentalStory(followSurface).toothExtraction);
-  const wall=new Vector3(...contacts.find(w=>w.fdi===36).nearestWorld).add(carryingOffset);
-  assert.ok(sample(followSurface).target.distanceTo(wall)<1e-7, 'The camera tracks the actual distal wall of the moving molar');
-  assert.ok(sample(reseat[1]).target.distanceTo(contact)<1e-8, 'The distal wall leads directly to the measured corridor as the molar seats');
-  assert.ok(sample(reseat[1]).position.distanceTo(sample(chapterAt('space')).position)<1e-8,
-    'The camera holds the physical corridor with both neighbors present');
+  assert.ok(optional(0).position.distanceTo(atlas.position)<1e-8 && optional(0).target.distanceTo(atlas.target)<1e-8);
+  for(const plateau of [CLEANING_APPROACH.identify,CLEANING_APPROACH.gap,CLEANING_APPROACH.working]){
+    const first=optional(plateau[0]), last=optional(plateau[1]);
+    for(const key of ['target','position'])assert.ok(first[key].distanceTo(last[key])<1e-8,'Each optional teaching shot has a genuine hold');
+  }
+  const approachSamples=Array.from({length:101},(_,i)=>i/100);
+  const forwards=approachSamples.map(optional), backwards=approachSamples.toReversed().map(optional).reverse();
+  for(let i=0;i<forwards.length;i++){
+    for(const key of ['target','position'])assert.ok(forwards[i][key].distanceTo(backwards[i][key])<1e-9,
+      'Closing the optional lesson traverses the same camera path in reverse');
+  }
+  const context=optional(CLEANING_APPROACH.identify[0]), gap=optional(CLEANING_APPROACH.gap[0]);
+  assert.ok(context.target.distanceTo(contact)>.1 && apparentScale(context)<apparentScale(gap)*.8,
+    'The measured working site is identified first in a wide view of the neighbors');
+  assert.ok(apparentScale(gap)<apparentScale(start)*.9,'The corridor precedes the close-up of bristle contact');
+  const archView=sample(reseat[1]);
+  assert.ok(landmarks.arch.containsPoint(archView.target) && archView.target.distanceTo(contact)>1,
+    'On the main timeline the molar returns directly to a wide lower arch');
+  assert.ok(apparentScale(archView)<apparentScale(hero)*.8,'The main view is already widening as the molar seats');
   if(compact){
     const path=createCleaningPath(site), rig=createJourneyCamera({timeline:cleaningTimeline});
     rig.resize(390,844);
@@ -174,15 +188,15 @@ for (const compact of [false, true]) {
 
   const [resultStart, resultEnd] = STORY_TIMING.result;
   const demonstration = [...[.48,.515,.62,.68,.72].map(brushProgress), resultStart, resultEnd].map(p=>sampleInterdentalCleaning(p));
-  for (const progress of [0, ...demonstration.map(s=>s.progress), 1]) {
-    const pose = cleaningTimeline.sample(progress,aspect);
+  for (const progress of [...CLEANING_APPROACH.working, ...demonstration.map(s=>s.sceneProgress)]) {
+    const pose = optional(progress);
     assert.ok(pose.position.distanceTo(start.position) < 1e-7, `Approach, contact and result share one viewing angle at ${progress}`);
     assert.ok(pose.target.distanceTo(start.target) < 1e-7);
     for (const key of ['screenX','screenY','opticalZoom']) close(pose[key],start[key],1e-10,'Same surface point stays registered on screen');
   }
 
   // C1 interpolation at every new knot, with deterministic absolute sampling.
-  for (const knot of [...smileTurn,identify[1],identified[0],...lift,...reseat,followSurface,chapterAt('space'),...STORY_TIMING.map.lower,...STORY_TIMING.map.upper]) {
+  for (const knot of [...smileTurn,identify[1],identified[0],...lift,...reseat,...STORY_TIMING.map.lower,...STORY_TIMING.map.upper]) {
     const epsilon = 1e-6, before = sample(knot - epsilon), at = sample(knot), after = sample(knot + epsilon);
     for (const key of ['position', 'target']) {
       const left = at[key].clone().sub(before[key]).divideScalar(epsilon);
@@ -191,23 +205,20 @@ for (const compact of [false, true]) {
     }
     close(sample(knot).opticalZoom, at.opticalZoom, 1e-12, 'Repeated samples match');
   }
-  const sequence = [chapterAt('space'), ...STORY_TIMING.map.lower,...STORY_TIMING.map.upper,...STORY_TIMING.map.hold,...STORY_TIMING.map.close,1];
+  const sequence = [...reseat,...STORY_TIMING.map.lower,...STORY_TIMING.map.upper,...STORY_TIMING.map.hold,...STORY_TIMING.map.close,1];
   const forward = sequence.map(sample), reverse = sequence.toReversed().map(sample).reverse();
   for (let i = 0; i < forward.length; i++) {
     assert.ok(forward[i].position.distanceTo(reverse[i].position) < 1e-12, 'Reverse reproduces camera position');
     assert.ok(forward[i].target.distanceTo(reverse[i].target) < 1e-12, 'Reverse reproduces camera target');
   }
-  for (const p of [reseat[1], chapterAt('space'), STORY_TIMING.map.lower[0]-.001]) {
-    const reduced = sampleReducedDentalStory(p);
-    close(angleDifference(yaw(sample(reduced.sceneProgress)), yaw(sample(chapterAt('space')))), 0, 1e-7, 'Reduced motion shows the interdental space before the map');
-  }
-  const spaceScale = apparentScale(sample(chapterAt('space')));
-  assert.ok(apparentScale(start)>spaceScale*1.1,'The close-up of the bristles belongs to the optional demonstration');
   for(let i=0;i<=100;i++){
-    const p=MathUtils.lerp(chapterAt('space'),STORY_TIMING.map.lower[1],i/100);
-    assert.ok(apparentScale(sample(p))<=spaceScale+1e-6,'Moving from the corridor to the map never zooms back into the former plaque close-up');
+    const p=MathUtils.lerp(reseat[0],STORY_TIMING.map.hold[0],i/100);
+    const frame=sample(p);
+    assert.ok(apparentScale(frame)<=apparentScale(hero)+1e-6,'Returning to the map never enters the optional macro');
+    assert.ok(independent.sample(p,aspect).position.distanceTo(frame.position)<1e-8,
+      'Even on a slow network the main story can visit the map without the optional site');
   }
-  assert.equal(sampleReducedDentalStory(STORY_TIMING.map.lower[0]).sceneProgress, STORY_TIMING.map.at, 'Reduced motion enters the settled map directly after the space');
+  assert.equal(sampleReducedDentalStory(STORY_TIMING.map.start).sceneProgress, STORY_TIMING.map.at, 'Reduced motion enters the settled map directly after anatomy');
   assert.equal(sampleReducedDentalStory(1).sceneProgress, 1, 'Reduced motion ends on the settled smile');
   const rig=createJourneyCamera({timeline});
   rig.resize(compact?390:1440,compact?844:900);

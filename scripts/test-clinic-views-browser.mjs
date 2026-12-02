@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { openInterdentalCleaning } from './browser-camera-probes.mjs';
 import { clinicViews } from '../src/experience/clinical-views.js';
+import { DENTAL_CHAPTERS } from '../src/experience/story-config.js';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
 const base = new URL(process.env.DENTAL_STORY_TEST_URL || 'http://127.0.0.1:4173/');
@@ -56,8 +57,8 @@ async function openClinic(context, view) {
   assert.equal(await picker.innerText(), finale ? 'Záverečný úsmev' : cleaning ? 'Celý chrup' : map ? 'Mapa chrupu' : 'Stavba zuba');
   if (finale) {
     assert.equal(first.progress, 1, 'The first visible frame is the settled final smile.');
-    assert.equal(await page.locator('#journey-step-number').innerText(), '07 / 07');
-    assert.equal(await page.locator('#journey-title').textContent(), 'Aj priestor medzi zubami patrí k čisteniu.');
+    assert.equal(await page.locator('#journey-step-number').innerText(), '06 / 06');
+    assert.equal(await page.locator('#journey-title').textContent(), 'Každý zub má svoje miesto.');
     const state = await page.evaluate(() => window.__dentalExperience.report());
     assert.equal(state.crownMix, 1);
     assert.equal(state.opening, null);
@@ -96,7 +97,7 @@ async function openClinic(context, view) {
     assert.equal(await page.locator('#dental-map-selected').inputValue(), '');
     assert.equal(await page.locator('#dental-map [data-map-fdi]:visible').count(), 28);
     assert.equal(await page.locator('#dental-map .dental-map-jaw:visible').count(), 2);
-    assert.equal(await page.locator('#journey-step-number').innerText(), '06 / 07');
+    assert.equal(await page.locator('#journey-step-number').innerText(), '05 / 06');
   } else {
     assert.equal(first.selected, 'pulp');
     const state = await page.evaluate(() => window.__dentalExperience.report().healthyAnatomy);
@@ -174,25 +175,28 @@ try {
   assert.equal(await options.isVisible(),false);
   assert.equal(await picker.evaluate(button=>button===document.activeElement),true);
   await picker.tap();
-  assert.equal(await options.getByRole('button').count(),7);
-  for (const name of ['Povlak', 'Čistenie']) {
+  assert.equal(await options.getByRole('button').count(),6);
+  for (const name of ['Priestor', 'Povlak', 'Čistenie']) {
     assert.equal(await options.getByRole('button',{name,exact:true}).count(),0);
   }
-  await options.getByRole('button',{name:'Priestor',exact:true}).tap();
+  await options.getByRole('button',{name:'Stavba zuba',exact:true}).tap();
   for (const [arrow, chapter, number] of [
-    [null,'space','05 / 07'],
-    ['next','map','06 / 07'],
-    ['previous','space','05 / 07'],
+    [null,'anatomy','04 / 06'],
+    ['next','map','05 / 06'],
+    ['previous','anatomy','04 / 06'],
   ]) {
     if (arrow) await home.locator('#journey-mobile-'+arrow).tap();
-    await home.waitForFunction(id => {
+    await home.waitForFunction(({id,at}) => {
       const state=window.__dentalExperience.report();
-      return state.story.chapterId===id && state.renderProgress===state.storyProgress;
-    },chapter);
-    assert.equal(await home.locator('#journey-step-number').innerText(),number);
+      return state.story.chapterId===id && Math.abs(state.progress-at)<.001 && state.renderProgress===state.storyProgress;
+    },DENTAL_CHAPTERS.find(step=>step.id===chapter));
+    const counter=home.locator(chapter==='anatomy'?'.healthy-anatomy-eyebrow':'#journey-step-number');
+    assert.ok((await counter.innerText()).startsWith(number));
     const state=await home.evaluate(()=>window.__dentalExperience.report().story);
-    assert.equal(state.plaque.visible,false);
-    assert.equal(state.brush.visible,false);
+    assert.ok(!state.plaque?.visible);
+    assert.ok(!state.brush?.visible);
+    assert.equal(state.mapSite,0);
+    assert.ok(await home.locator('[data-annotation-id="space"]').isHidden());
   }
   await home.locator('#journey-show-all').tap();
   await home.locator('.full-arch-brushing-toggle').waitFor();

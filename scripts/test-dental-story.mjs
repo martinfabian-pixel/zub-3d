@@ -1,7 +1,7 @@
 // Pure narrative/clinical invariants, independent of renderer, DOM, and frame rate.
 import assert from 'node:assert/strict';
-import { DENTAL_CHAPTERS, DENTAL_STORY, INTERDENTAL_CLEANING, STORY_TIMING, brushProgress } from '../src/experience/story-config.js';
-import { getDentalChapter, sampleDentalStory, sampleInterdentalCleaning, sampleReducedDentalStory } from '../src/experience/dental-story.js';
+import { CLEANING_APPROACH, DENTAL_CHAPTERS, DENTAL_STORY, INTERDENTAL_CLEANING, STORY_TIMING, brushProgress } from '../src/experience/story-config.js';
+import { getDentalChapter, sampleDentalStory, sampleInterdentalApproach, sampleInterdentalCleaning, sampleReducedDentalStory } from '../src/experience/dental-story.js';
 import { createStoryAnatomy } from '../src/experience/story-anatomy.js';
 import { DENTAL_ATLAS_TEETH } from '../src/experience/dental-atlas-data.js';
 
@@ -23,7 +23,7 @@ for (const [quadrant, location] of [[1, 'Horná pravá'], [2, 'Horná ľavá'], 
 }
 
 const eq = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} ≠ ${b}`);
-const ids = ['dentition', 'assembly', 'hero', 'anatomy', 'space', 'map', 'closing'];
+const ids = ['dentition', 'assembly', 'hero', 'anatomy', 'map', 'closing'];
 const visual = s => [s.sceneProgress, s.neighborsReveal, s.gapFocus, s.lowerReveal, s.upperReveal,
   s.assemblyReveal, s.locate36, s.toothExtraction, s.finaleReveal, s.assemblyCrownCoverage, s.finalCrownCoverage,
   s.mapLower, s.mapUpper, s.mapSite, s.plaqueDeposition, s.plaqueCoverage, s.cleaningProgress, { ...s.brushPose }];
@@ -34,7 +34,7 @@ const [returnStart, returnEnd] = STORY_TIMING.return;
 const [finalDissolveStart, finalDissolveEnd] = STORY_TIMING.finalCrowns;
 const [resultStart, resultEnd] = STORY_TIMING.result;
 assert.deepEqual(DENTAL_CHAPTERS.map(c => c.id), ids);
-assert.deepEqual(DENTAL_CHAPTERS.map(c => c.label), ['Celý chrup', 'Poloha šestky', 'Detail šestky', 'Stavba zuba', 'Priestor', 'Mapa chrupu', 'Záverečný úsmev']);
+assert.deepEqual(DENTAL_CHAPTERS.map(c => c.label), ['Celý chrup', 'Poloha šestky', 'Detail šestky', 'Stavba zuba', 'Mapa chrupu', 'Záverečný úsmev']);
 for (const [i, c] of DENTAL_CHAPTERS.entries()) {
   assert.strictEqual(getDentalChapter(c.start), c);
   assert.strictEqual(getDentalChapter(c.at), c);
@@ -53,7 +53,8 @@ assert.equal(sampleDentalStory(NaN).chapterId, 'dentition');
 assert.equal(getDentalChapter(1).id, 'closing');
 const {map} = STORY_TIMING;
 const lowerFirst = sampleDentalStory(map.upper[0]);
-assert.ok(lowerFirst.mapLower > 0 && lowerFirst.lowerReveal > 0 && lowerFirst.mapSite > .95);
+assert.ok(lowerFirst.mapLower > 0 && lowerFirst.lowerReveal > 0);
+assert.equal(lowerFirst.mapSite,0);
 assert.equal(lowerFirst.mapUpper,0);
 for (const at of [map.hold[0],map.at,map.hold[1]]) {
   const state=sampleDentalStory(at);
@@ -75,6 +76,7 @@ for (const p of samples) {
   const s = sampleDentalStory(p);
   const demo = sampleInterdentalCleaning(p);
   assert.equal(s.brushVisibility, 0, 'Story scrolling never starts a cleaning demonstration');
+  assert.deepEqual([s.gapFocus,s.mapSite],[0,0],'The main story never focuses or highlights the cleaning corridor');
   assert.deepEqual([s.plaqueVisibility,s.plaqueDeposition,s.cleaningProgress], [0,0,0], 'Only the optional cleaning lesson has disclosed plaque');
   assert.equal(s.resultVisibility, 0, 'Only the optional demonstration has a cleaning result');
   assert.equal(demo.chapter, INTERDENTAL_CLEANING);
@@ -141,17 +143,28 @@ assert.equal(reseat[0], STORY_TIMING.anatomy.close[1], 'The section closes befor
 assert.equal(anatomy.plaqueDeposition, 0);
 assert.equal(sampleDentalStory(reseat[0]).toothExtraction, 1);
 assert.equal(sampleDentalStory(reseat[1]).toothExtraction, 0);
-const space = sampleDentalStory(chapter('space').at);
-assert.equal(space.chapterId, 'space');
-assert.equal(space.neighborsReveal, 1);
-assert.equal(space.gapFocus, 1);
-assert.equal(space.plaqueDeposition, 0);
-assert.equal(sampleDentalStory(chapter('space').end).chapterId, 'map');
+assert.equal(sampleDentalStory(chapter('anatomy').end).chapterId, 'map');
+const seated=sampleDentalStory(reseat[1]);
+assert.equal(seated.mapLower,0,'The map starts unfolding only once the molar is seated');
+assert.ok(seated.neighborsReveal===1 && seated.lowerReveal>.5,'The seated molar returns to a broad lower arch');
+const approachStops=[0,...CLEANING_APPROACH.identify,...CLEANING_APPROACH.gap,...CLEANING_APPROACH.working];
+const arrival=approachStops.map(p=>sampleInterdentalApproach(p));
+assert.deepEqual(approachStops.toReversed().map(p=>sampleInterdentalApproach(p)).reverse(),arrival);
+for(const state of arrival){
+  assert.equal(state.toothExtraction,0,'Cleaning approaches the actual seated molar');
+  assert.deepEqual([state.brushVisibility,state.cleaningProgress,state.mapLower,state.mapUpper],[0,0,0,0]);
+}
+assert.deepEqual([arrival[0].assemblyCrownCoverage,arrival[0].assemblyClosure,arrival[0].assemblyReveal],[1,1,1]);
+for(const state of arrival.slice(1,3))assert.deepEqual([state.mapSite,state.assemblyReveal,state.plaqueDeposition],[1,1,0]);
+for(const state of arrival.slice(3))assert.deepEqual([state.mapSite,state.assemblyReveal,state.gapFocus],[0,0,1]);
+assert.equal(arrival[3].plaqueDeposition,0);
+assert.equal(arrival[4].plaqueDeposition,1);
+assert.deepEqual(arrival.at(-1),sampleInterdentalCleaning(0),'The end of the approach is the exact starting pose of the working site');
 const clean = sampleInterdentalCleaning((resultStart + resultEnd) / 2);
 assert.equal(clean.plaqueCoverage, 0, 'Depicted reachable subset has been swept');
 assert.equal(clean.plaqueDeposition, 1, 'Unreached spatial patches can remain; do not globally fade plaque');
-const reducedSpace = sampleReducedDentalStory(chapter('space').start), reducedAnatomy = sampleReducedDentalStory(chapter('anatomy').start);
-assert.equal(reducedSpace.plaqueDeposition, 0);
+const reducedMap = sampleReducedDentalStory(map.start), reducedAnatomy = sampleReducedDentalStory(chapter('anatomy').start);
+assert.equal(reducedMap.sceneProgress,map.at);
 assert.equal(reducedAnatomy.sceneProgress, chapter('anatomy').reducedAt); assert.equal(reducedAnatomy.cleaningProgress, 0);
 const heldBrush = sampleInterdentalCleaning(INTERDENTAL_CLEANING.reducedAt);
 assert.equal(heldBrush.brushVisibility, 1); assert.ok(heldBrush.brushInsertion > .6);
@@ -166,6 +179,7 @@ const reusable = {}, pose = sampleDentalStory(1, reusable).brushPose;
 for (const i of [...fresh.keys()].reverse().concat([8, 499, 120, 351, 310, 20, 340, 0])) {
   sampleReducedDentalStory((i + 137) % 501 / 500, reusable);
   sampleInterdentalCleaning(INTERDENTAL_CLEANING.at, reusable);
+  sampleInterdentalApproach(i/500,reusable);
   assert.strictEqual(sampleDentalStory(i / 500, reusable), reusable);
   assert.strictEqual(reusable.brushPose, pose);
   assert.deepEqual(reusable, fresh[i], 'One absolute story position always reconstructs the same scene');
@@ -190,7 +204,7 @@ const forwardLayers = layers.map(([at, layer, amount]) => {
 assert.deepEqual(layers.toReversed().map(([at]) => atLayer(at)).reverse(), forwardLayers,
   'The anatomy section is identical in reverse');
 const closingAt = (STORY_TIMING.anatomy.close[0] + STORY_TIMING.anatomy.close[1]) / 2;
-assert.ok(atLayer(closingAt).cut > 0 && atLayer(closingAt).cut < 1, 'The cut closes before the contact demonstration');
+assert.ok(atLayer(closingAt).cut > 0 && atLayer(closingAt).cut < 1, 'The cut closes before the molar returns to the arch');
 assert.equal(atLayer(STORY_TIMING.anatomy.close[1]).cut, 0);
 atLayer(chapter('anatomy').at);
 anatomyController.select('enamel', 100);
@@ -200,7 +214,7 @@ assert.equal(atLayer(chapter('anatomy').at, 800).amount, 1);
 assert.equal(atLayer(chapter('anatomy').at, 800).highlight, 'enamel', 'The preset identifies its own visible surface');
 anatomyController.follow(801);
 assert.equal(atLayer(chapter('anatomy').at, 801, true).amount, 3);
-assert.equal(atLayer(chapter('space').at, 802).manual, false);
+assert.equal(atLayer(map.start, 802).manual, false);
 
 const anatomyAt = chapter('anatomy').at;
 atLayer(anatomyAt, 900);
@@ -235,8 +249,8 @@ anatomyController.scrub(3);
 assert.equal(atLayer(closingAt, 1400).amount, 3, 'The full range remains usable on the closing beat');
 const almostClosed = atLayer((closingAt + STORY_TIMING.anatomy.close[1]) / 2, 1410);
 assert.ok(almostClosed.cut > 0 && almostClosed.cut < 1, 'Scroll can still close a manually reopened section');
-const afterChapter = atLayer(chapter('space').at, 1500);
+const afterChapter = atLayer(map.start, 1500);
 assert.deepEqual([afterChapter.amount, afterChapter.cut, afterChapter.highlight, afterChapter.manual], [0, 0, null, false]);
 assert.equal(atLayer(anatomyAt, 1510).manual, false, 'A direct return reconstructs the guided section');
 
-console.log('Dental story: seven chapters, optional cleaning clock, reversible occlusal map, anatomy layers and opening/closing smiles passed.');
+console.log('Dental story: six chapters, reversible optional cleaning approach, brush clock, anatomy and occlusal map passed.');

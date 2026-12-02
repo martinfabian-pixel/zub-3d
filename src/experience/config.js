@@ -101,9 +101,8 @@ export const experienceConfig = {
   assetsStory: {site:'story-assets/site.json'},
   presentation: { steps:DENTAL_CHAPTERS.map(ch=>{
     const tooth=ch.id==='assembly'||ch.id==='hero'||ch.id==='anatomy';
-    const arch=['dentition','map','closing'].includes(ch.id);
     return {...ch,eyebrow:ch.label.toUpperCase(),mobileTitle:ch.title,mobileDescription:ch.text,
-      meta:tooth?'FDI 36 · dolná ľavá · 2 korene':arch?'28 trvalých zubov · bez osmičiek':'Priestor medzi 36 a 37',
-      next:'Pokračovať',subject:tooth?'Dolná ľavá prvá stolička':arch?'Horný a dolný zubný oblúk':'Medzizubný priestor 36–37'};
+      meta:tooth?'FDI 36 · dolná ľavá · 2 korene':'28 trvalých zubov · bez osmičiek',
+      next:'Pokračovať',subject:tooth?'Dolná ľavá prvá stolička':'Horný a dolný zubný oblúk'};
   }) },
 };

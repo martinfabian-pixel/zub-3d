@@ -352,29 +352,25 @@ try {
         await slider.press('End');
         await amountBetween(3, 3);
         await activate(page.locator('#journey-mobile-next'));
-        await at(chapter('space').at, 'space');
-        const spaced = await report();
-        assert.equal(spaced.healthyAnatomy.active, false);
-        assert.equal(spaced.healthyAnatomy.manual, false);
-        assert.equal(spaced.healthyAnatomy.cut, 0);
-        assert.equal(spaced.healthyAnatomy.highlight, null);
-        assert.equal(spaced.annotations.anatomyLabels.filter(label => label.visible).length, 0);
-        assert.deepEqual(spaced.fullyVisibleTeeth, [35, 36, 37], 'Only the three teaching teeth remain after the anatomy closes');
+        await at(chapter('map').at, 'map');
+        const mapped = await report();
+        assert.equal(mapped.healthyAnatomy.active, false);
+        assert.equal(mapped.healthyAnatomy.manual, false);
+        assert.equal(mapped.healthyAnatomy.cut, 0);
+        assert.equal(mapped.healthyAnatomy.highlight, null);
+        assert.equal(mapped.annotations.anatomyLabels.filter(label => label.visible).length, 0);
+        assert.equal(mapped.fullyVisibleTeeth.length, 28, 'Both arches are visible after the anatomy closes');
         if (!reduced) {
-          await seek(.609, 'space');
+          await seek(STORY_TIMING.teachingSite.reseat[1]+.001,'map');
+          const seated = await report();
+          await seek((STORY_TIMING.teachingSite.reseat[0]+STORY_TIMING.teachingSite.reseat[1])/2,'map');
           const early = await report();
-          for(const fdi of [35,36,37]){
-            const tooth=early.teeth.find(t=>t.fdi===fdi);
-            const seated=spaced.teeth.find(t=>t.fdi===fdi);
-            if(fdi===36){
-              assert.equal(tooth.reveal,1);
-              assert.ok(tooth.worldMatrix[13]>seated.worldMatrix[13]+.15,
-                'The closed teaching molar is returning to the cleaning position');
-            }else{
-              assert.ok(tooth.reveal>0&&tooth.reveal<1, 'Neighbors reappear during the return');
-              assert.deepEqual(tooth.worldMatrix,seated.worldMatrix,'Each neighbor retains its original seat');
-            }
-          }
+          assert.ok(early.story.toothExtraction>0 && early.story.toothExtraction<1);
+          assert.equal(seated.story.toothExtraction,0);
+          assert.equal(early.healthyAnatomy.cut,0);
+          assert.ok(early.visibleTeeth.length>1, 'Other teeth join the reseating molar on the way to the map');
+          assert.equal(early.story.brushPose.visibility,0);
+          assert.equal(early.story.plaqueDeposition,0);
         }
         await seek(0, 'dentition');
         await activate(page.locator('.full-arch-brushing-toggle'));

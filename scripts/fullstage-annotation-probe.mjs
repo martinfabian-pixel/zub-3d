@@ -14,7 +14,6 @@ const chapters = {
   assembly: ['molar'],
   dentition: [],
   anatomy: [],
-  space: ['space'],
   map: [],
   closing: [],
 };
@@ -412,6 +411,13 @@ function inspectFrame(eligibleIds) {
   };
 }
 
+export async function inspectCleaningGap(page) {
+  await page.waitForFunction(()=>window.__dentalExperience.annotations.report().labels
+    .some(label=>label.id==='space' && label.visible));
+  const frame=await page.evaluate(inspectFrame,['space']);
+  return frame.labels.find(label=>label.id==='space');
+}
+
 export async function auditAnnotations(page) {
   const checks = [],
     states = [];
@@ -499,17 +505,6 @@ export async function auditAnnotations(page) {
           obstacles: x.obstacleOverlaps,
         },
       );
-      if (x.id === 'space')
-        check(
-          `${name}: interproximal point uses both measured physical walls`,
-          x.terms
-            ?.map((t) => t.fdi)
-            .sort()
-            .join(',') === '36,37' &&
-            x.weights?.every((w) => Math.abs(w - 0.5) < 1e-5) &&
-            x.physicalFeature?.bilateralStationErrorMm <= 0.02,
-          x.physicalFeature,
-        );
       if (x.id === 'cleaned') {
         const v = x.physicalFeature,
           film = v?.film;
@@ -575,8 +570,8 @@ export async function auditAnnotations(page) {
       offscreen.length > 0 && offscreen.every((p) => p.reason === 'offscreen' && p.forward && p.outside),
       offscreen,
     );
-    await go('space');
-    const base = await read('space', 'orbit-start');
+    await go('assembly');
+    const base = await read('assembly', 'orbit-start');
     // Keyboard orbit uses normal public UI, works on touch-capable test devices,
     // and does not pretend that an arbitrary screen drag always crosses a tooth.
     await page.locator('#journey-explore').click();
@@ -584,8 +579,8 @@ export async function auditAnnotations(page) {
     let observed = false;
     for (let turn = 1; turn <= 6 && !observed; turn++) {
       for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
-      const s = await read('space', `manual-orbit-${turn}`, true),
-        label = s.labels.find((x) => x.id === 'space');
+      const s = await read('assembly', `manual-orbit-${turn}`, true),
+        label = s.labels.find((x) => x.id === 'molar');
       observed = !!(
         label?.inCanvas &&
         label.reason === 'occluded' &&
@@ -601,7 +596,7 @@ export async function auditAnnotations(page) {
       states
         .filter((s) => s.name.startsWith('manual-orbit'))
         .map((s) => {
-          const x = s.labels.find((x) => x.id === 'space');
+          const x = s.labels.find((x) => x.id === 'molar');
           return { reason: x?.reason, visible: x?.on, hit: x?.firstHit, worldCm: x?.worldCm };
         }),
     );

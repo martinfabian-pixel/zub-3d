@@ -7,7 +7,7 @@ const captions = {
   inner: ['Vnútorné plochy predných zubov', 'Kefku držte zvislo a robte krátke ťahy hore a dole.'],
 };
 
-export function createFullArchBrushingControls({ stage, signal, onToggle, onNext, onInterdental }) {
+export function createFullArchBrushingControls({ stage, signal, onToggle, onNext, onInterdental, onRetryInterdental }) {
   const doc = stage.ownerDocument;
   const container = doc.createElement('div');
   container.className = 'full-arch-brushing';
@@ -40,6 +40,7 @@ export function createFullArchBrushingControls({ stage, signal, onToggle, onNext
   const interdental = choices.querySelector('.full-arch-brushing-interdental');
   const source = container.querySelector('.full-arch-brushing-source');
   let active = false;
+  let loadingFailed = false;
   let phase;
   let done = false;
 
@@ -57,7 +58,12 @@ export function createFullArchBrushingControls({ stage, signal, onToggle, onNext
     toggle.focus({preventScroll:true});
     onToggle();
   }, { signal });
-  interdental.addEventListener('click', () => {
+  interdental.addEventListener('click', async () => {
+    if (loadingFailed) {
+      interdental.disabled = true;
+      const loaded = await onRetryInterdental();
+      if (!loaded || choices.hidden || container.hidden || signal.aborted) return;
+    }
     showChoices(false);
     onInterdental();
   }, { signal });
@@ -72,11 +78,15 @@ export function createFullArchBrushingControls({ stage, signal, onToggle, onNext
   }, { signal });
 
   return {
-    update({ visible, demo, interdentalReady = true }) {
+    update({ visible, demo, interdentalReady = true, interdentalFailed = false }) {
       const running = Boolean(demo);
       container.hidden = !visible && !running;
       if ((!visible || running) && !choices.hidden) showChoices(false);
-      if (interdental.disabled === interdentalReady) interdental.disabled = !interdentalReady;
+      loadingFailed = interdentalFailed;
+      const unavailable = !interdentalReady && !interdentalFailed;
+      if (interdental.disabled !== unavailable) interdental.disabled = unavailable;
+      const name = interdentalFailed ? 'Znova načítať medzizubnú kefku' : unavailable ? 'Načítava sa medzizubná kefka…' : 'Medzizubná kefka';
+      if (interdental.textContent !== name) interdental.textContent = name;
       if (running !== active) {
         active = running;
         stage.toggleAttribute('data-full-brushing', active);

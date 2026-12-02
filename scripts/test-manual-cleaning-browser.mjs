@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { enterStory, nativeJump, openInterdentalCleaning } from './browser-camera-probes.mjs';
+import { inspectCleaningGap } from './fullstage-annotation-probe.mjs';
 import { DENTAL_CHAPTERS, STORY_TIMING } from '../src/experience/story-config.js';
 
 const require=createRequire(import.meta.url);
@@ -28,7 +29,7 @@ try {
       await page.goto(new URL('?qa=1',url).href);
       await enterStory(page);
       await wait(()=>window.__dentalExperience?.report().assetsReady);
-      assert.equal(await page.locator('.journey-step').count(),7);
+      assert.equal(await page.locator('.journey-step').count(),6);
       await page.locator('.full-arch-brushing-toggle').click();
       const regular=page.locator('.full-arch-brushing-regular'),interdental=page.locator('.full-arch-brushing-interdental');
       assert.ok(await regular.isVisible() && await interdental.isVisible(),'Both brushes are available in the same chooser');
@@ -56,7 +57,33 @@ try {
         });
         assert.ok(errors.every(error=>error<1e-5),'The live shader in this view opens at the registered 3D working corridor');
       }
-      await openInterdentalCleaning(page);
+      await page.evaluate(()=>{
+        const samples=[];
+        window.__approachSamples=samples;
+        const observe=()=>{
+          const r=window.__dentalExperience.report(), m=r.manualCleaning;
+          if(m?.transition==='entering')samples.push({
+            stage:m.approachStage,amount:m.approach,camera:r.camera,brush:r.story.brush.visible,
+            gap:r.annotations.labels.some(label=>label.id==='space'&&label.visible),
+          });
+          if(m?.transition!=='active')requestAnimationFrame(observe);
+        };
+        requestAnimationFrame(observe);
+      });
+      await page.locator('.full-arch-brushing-toggle').click();
+      await page.locator('.full-arch-brushing-interdental').click();
+      const gap=await inspectCleaningGap(page);
+      assert.deepEqual(gap.terms.map(term=>term.fdi).sort(),[36,37]);
+      assert.ok(gap.on && gap.leaderOn && gap.labelInsideLayer && gap.obstacleOverlaps.length===0);
+      assert.ok(gap.weights.every(weight=>Math.abs(weight-.5)<1e-5));
+      assert.ok(gap.physicalFeature.bilateralStationErrorMm<=.02);
+      await page.locator('.manual-cleaning-grip:not(:disabled)').waitFor();
+      const arrival=await page.evaluate(()=>window.__approachSamples);
+      assert.deepEqual([...new Set(arrival.map(s=>s.stage))],['context','gap','working']);
+      assert.ok(arrival.some(s=>s.gap),'The selected brush shows the measured 36/37 gap before cleaning');
+      assert.ok(arrival.every((s,i)=>!s.brush && (!i||s.amount>=arrival[i-1].amount)),
+        'The approach plays forward with the brush out of the way');
+      assert.ok(new Set(arrival.map(s=>JSON.stringify(s.camera))).size>=3,'The camera moves continuously to the gap');
       await wait(()=>window.__dentalExperience.report().cleaningWindow.amount===0);
       const closed=await materialIds();
       if(mobile)await windowToggle.tap();else await windowToggle.click();

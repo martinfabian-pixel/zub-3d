@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { addSmileDissolve, crownRevealThreshold, prepareJourneyMaterial } from './materials.js';
 import { disposeObject } from './scene.js';
 import { sampleDentalStory } from './dental-story.js';
-import { DENTAL_STORY, STORY_TIMING } from './story-config.js';
+import { DENTAL_STORY } from './story-config.js';
 import { createFloatingTeeth, flightReveal } from './floating-teeth.js';
 import { createSmileLayout, measureSmileBounds } from './smile-layout.js';
 import { createSmileBacking } from './smile-backing.js';
@@ -229,9 +229,7 @@ export function createArch({ manifest, hero, config, renderer, profile, clay=fal
     // A map pick unfolds the same rooted mesh used by the atlas. Release the
     // crown arrangement and jaw hinge on the focus camera's reversible clock.
     const diagram=1-mapDetail;
-    closureCm=diagram*config.anatomy.smileClosureCm*Math.max(
-      (1-smooth(...STORY_TIMING.assemblyClosure,sceneProgress))*smileWeight,
-      smooth(...STORY_TIMING.finalClosure,sceneProgress));
+    closureCm=diagram*config.anatomy.smileClosureCm*Math.max(state.assemblyClosure*smileWeight,state.finalClosure);
     const flying=state.openingFlight&&floating?.update(sceneProgress,closureCm,profile.compact)>0;
     const mix=smileBounds?diagram*Math.max(state.assemblyCrownCoverage*smileWeight,state.finalCrownCoverage):0;
     crownMix=mix;

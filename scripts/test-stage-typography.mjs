@@ -3,7 +3,7 @@ import { DENTAL_CHAPTERS, FINAL_SMILE_COPY, INTERDENTAL_CLEANING, STORY_TIMING }
 import { getStoryCopy, sampleStageTypography,TYPE_COMPOSITIONS } from '../src/experience/stage-typography.js';
 
 const names=['Celý chrup.','Šestka v oblúku.','Pozrite sa pod povrch.','Čo je vo vnútri zuba?',
-  'Kde je medzera medzi zubami?','Mapa chrupu.',FINAL_SMILE_COPY.title];
+  'Mapa chrupu.','Každý zub má svoje miesto.'];
 assert.deepEqual(DENTAL_CHAPTERS.map(c=>c.title),names);
 for(const chapter of DENTAL_CHAPTERS){
   assert.ok(chapter.titleLines.length>=1&&chapter.titleLines.length<=(chapter.id==='closing'?3:2));
@@ -46,4 +46,4 @@ for(const mobile of [false,true]){
     assert.ok(out.opacity>0&&out.opacity<1&&into.opacity>0&&into.opacity<1);
   }
 }
-console.log('Stage typography: seven story titles and optional cleaning, reversible chapter boundaries and reduced motion passed on both profiles.');
+console.log('Stage typography: six story titles and optional cleaning, reversible chapter boundaries and reduced motion passed on both profiles.');

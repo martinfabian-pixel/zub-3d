@@ -192,18 +192,18 @@ export function createAnnotations({layer,canvas,site,arch,compact=false,requestR
       entry.label.toggleAttribute('data-secondary',Boolean(focused&&!active));
     }
   }
-  function update({state,camera,brush,anatomy}) {
+  function update({state,camera,brush,anatomy,cleaningApproach=false}) {
     if(disposed||!state||!camera)return;
     const base=layer.getBoundingClientRect(),sensor=canvas.getBoundingClientRect();
     const isResult=state.chapterId==='brush'&&state.resultVisibility>.03;
     const locating=state.locate36>.06&&!state.openingFlight;
-    const ids=locating?['molar']:isResult?['cleaned']:chapterLabels[state.chapterId]??[];
-    const group=isResult?'cleaned':state.chapterId;
+    const ids=cleaningApproach?['space']:locating?['molar']:isResult?['cleaned']:chapterLabels[state.chapterId]??[];
+    const group=cleaningApproach?'space':isResult?'cleaned':state.chapterId;
     const ready=locating?Boolean(anchors.molar):Boolean(anchors.space)&&state.neighborsReveal>.95&&!brush?.object.visible;
     const anatomyActive=state.chapterId==='anatomy'&&anatomy?.active&&anatomy.cut>.001;
     // Progress also drives the copy's small CSS translation at boundaries;
     // that transform can change its exclusion zone without firing resize.
-    const key=[revision,state.chapterId,state.sceneProgress,ready,locating,locating?arch.crownMix:0,anatomyActive,anatomy?.amount,anatomy?.cut,anatomy?.layer,anatomy?.highlight,
+    const key=[revision,state.chapterId,state.sceneProgress,ready,locating,cleaningApproach,locating?arch.crownMix:0,anatomyActive,anatomy?.amount,anatomy?.cut,anatomy?.layer,anatomy?.highlight,
       base.left,base.top,base.width,base.height,
       sensor.left,sensor.top,sensor.width,sensor.height].join('/');
     if(signature===key&&matrix.equals(camera.matrixWorld)&&projection.equals(camera.projectionMatrix))return;

@@ -105,13 +105,13 @@ try{
       const turned=await camera();
       assert.ok(angular(before.quat,turned.quat)>.2,'The partially cut tooth can be examined from the side');
       assert.equal((await read()).healthyAnatomy.amount,partial.healthyAnatomy.amount);
-      for(const at of [.53,.56,.581,.60,STORY_TIMING.teachingSite.followSurface,STORY_TIMING.teachingSite.reseat[1],
-        stage('space')])await seek(at);
-      const contact=await read();
-      assert.equal(contact.story.chapterId,'space');
-      assert.equal(contact.story.brush.visible,false);
-      assert.equal(contact.story.plaque.visible,false);
-      assert.equal(contact.story.plaqueDeposition,0);
+      for(const at of [.53,.56,.581,.60,STORY_TIMING.teachingSite.reseat[1]+.001])await seek(at);
+      const reseated=await read();
+      assert.equal(reseated.story.chapterId,'map');
+      assert.equal(reseated.story.toothExtraction,0);
+      assert.equal(reseated.story.brush.visible,false);
+      assert.equal(reseated.story.plaque.visible,false);
+      assert.equal(reseated.story.plaqueDeposition,0);
       await seek(stage('map'));
       const map=await read();
       assert.equal(map.map.active,true);

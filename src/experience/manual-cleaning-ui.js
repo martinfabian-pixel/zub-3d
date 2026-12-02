@@ -47,7 +47,7 @@ export function createManualCleaningUI({stage, onExit, onReset, onAutoToggle, on
   stage.append(grip,help);
 
   let pointer=null, width=stage.clientWidth, height=stage.clientHeight;
-  let lastPhase, lastActive, lastAutomatic, lastStarted, lastResult, lastNow, lastX, lastY, lastAngle;
+  let lastPhase, lastActive, lastAutomatic, lastStarted, lastResult, lastNow, lastX, lastY, lastAngle,lastHeading;
   let lastShowGrip, lastCanDrag;
   const originalLabel=copy.getAttribute('aria-labelledby');
   const observer=new ResizeObserver(entries=>{const r=entries[0]?.contentRect;if(r){width=r.width;height=r.height;}});
@@ -77,7 +77,12 @@ export function createManualCleaningUI({stage, onExit, onReset, onAutoToggle, on
   },{signal});
 
   return {
-    update({active=false,automatic=false,windowAvailable=false,windowEnabled=false,phase='ready',started=false,gripX,gripY,position=0,canDrag=true,angle=0}) {
+    update({active=false,automatic=false,transition='active',approachStage='working',windowAvailable=false,windowEnabled=false,phase='ready',started=false,gripX,gripY,position=0,canDrag=true,angle=0}) {
+      const approaching=transition!=='active';
+      actions.hidden=approaching;
+      const locating=approaching&&approachStage!=='working';
+      const title=transition==='returning'?'Celý chrup.':locating?'Kde je medzera medzi zubami?':'Medzizubná kefka';
+      if(lastHeading!==title){heading.textContent=title;lastHeading=title;}
       if(windowToggle.hidden===windowAvailable)windowToggle.hidden=!windowAvailable;
       const pressed=String(windowEnabled);
       if(windowToggle.getAttribute('aria-pressed')!==pressed){
@@ -91,8 +96,9 @@ export function createManualCleaningUI({stage, onExit, onReset, onAutoToggle, on
         else copy.removeAttribute('aria-labelledby');
         lastActive=active;
       }
-      const text=automatic&&phase!=='result'?'Sledujte pohyb medzi šestkou a sedmičkou.':INSTRUCTIONS[phase]??INSTRUCTIONS.ready;
-      if(lastPhase!==text){instruction.textContent=text;lastPhase=text;}
+      const text=transition==='returning'?'':locating?'Medzi dolnou ľavou šestkou a sedmičkou.':
+        automatic&&phase!=='result'?'Sledujte pohyb medzi šestkou a sedmičkou.':INSTRUCTIONS[phase]??INSTRUCTIONS.ready;
+      if(lastPhase!==text){instruction.textContent=text;instruction.hidden=!text;lastPhase=text;}
       const result=phase==='result';
       if(lastResult!==result||lastAutomatic!==automatic){
         play.textContent=automatic?'Vyskúšať ručne':'Ukázať pohyb kefky';
@@ -102,7 +108,7 @@ export function createManualCleaningUI({stage, onExit, onReset, onAutoToggle, on
         if(focusReplay)repeat.focus({preventScroll:true});
         lastResult=result;lastAutomatic=automatic;
       }
-      const showGrip=active&&!automatic&&!result;
+      const showGrip=active&&!approaching&&!automatic&&!result;
       if(lastShowGrip!==showGrip){grip.hidden=!showGrip;lastShowGrip=showGrip;}
       if(lastCanDrag!==canDrag){grip.disabled=!canDrag;lastCanDrag=canDrag;}
       if(lastStarted!==started){grip.classList.toggle('has-moved',started);icon.textContent=started?'•••':'↔';lastStarted=started;}

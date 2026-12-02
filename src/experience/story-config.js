@@ -1,5 +1,13 @@
 const range = (a, b) => Object.freeze([a, b]);
-const seatedSpace = .680;
+const mapStart = .590;
+
+// Independent lesson time, from the front smile to the seated brush.
+export const CLEANING_APPROACH = Object.freeze({
+  durationMs: 3800,
+  identify: range(.25, .39),
+  gap: range(.57, .79),
+  working: range(.96, 1),
+});
 
 // The optional brush demonstration has its own playback clock. Its camera
 // stays at the registered plaque landmark throughout the entire stroke.
@@ -22,8 +30,7 @@ export const STORY_TIMING = Object.freeze({
     background: range(.236, .316),
     releaseNeighbors: range(.252, .348),
     returnNeighbors: range(.596, .651),
-    reseat: range(.590, .655),
-    followSurface: .626,
+    reseat: range(mapStart, .655),
   }),
   heroHold: range(.364, .412),
   anatomy: Object.freeze({
@@ -34,20 +41,20 @@ export const STORY_TIMING = Object.freeze({
   }),
   result: range(.854, .868),
   resultAt: .861,
-  return: range(.690, .884),
+  return: range(mapStart, .884),
   map: Object.freeze({
-    lower: range(.690, .822),
-    upper: range(.759, .884),
+    start: mapStart,
+    lower: range(.655, .795),
+    upper: range(.731, .884),
     hold: range(.884, .958),
     close: range(.958, .993),
     at: .920,
   }),
-  finalClosure: range(.752, .822),
-  finalCrowns: range(.742, .849),
+  finalClosure: range(.705, .795),
+  finalCrowns: range(.686, .832),
   finalHold: range(.993, 1),
   finalCopy: range(.958, .993),
   manualAt: brushProgress(.62),
-  manualCamera: seatedSpace,
 });
 
 const chapter = (id, label, start, end, at, reducedAt, titleLines, text, extra = {}) => Object.freeze({
@@ -58,8 +65,8 @@ const chapter = (id, label, start, end, at, reducedAt, titleLines, text, extra =
 
 export const FINAL_SMILE_COPY = Object.freeze({
   label: 'Záverečný úsmev',
-  title: 'Aj priestor medzi zubami patrí k čisteniu.',
-  titleLines: Object.freeze(['Aj priestor', 'medzi zubami', 'patrí k čisteniu.']),
+  title: 'Každý zub má svoje miesto.',
+  titleLines: Object.freeze(['Každý zub má', 'svoje miesto.']),
   text: '',
   note: '',
 });
@@ -87,17 +94,12 @@ export const DENTAL_CHAPTERS = Object.freeze([
   chapter('hero', 'Detail šestky', .33, .43, .386, .386,
     ['Pozrite sa', 'pod povrch.'],
     'Prezrite si šestku od korunky až po konce oboch koreňov.'),
-  chapter('anatomy', 'Stavba zuba', .43, .59, .555, .555,
+  chapter('anatomy', 'Stavba zuba', .43, mapStart, .555, .555,
     ['Čo je vo vnútri', 'zuba?'],
     'Posuvníkom postupne odkryjete vrstvy šestky.', {
       education: 'Ilustračný model zdravej dolnej stoličky ukazuje sklovinu, dentín, zubnú dreň a koreňové kanáliky.',
     }),
-  chapter('space', 'Priestor', .59, STORY_TIMING.map.lower[0], seatedSpace, seatedSpace,
-    ['Kde je medzera', 'medzi zubami?'],
-    'Priestor medzi dolnou ľavou šestkou a sedmičkou.', {
-      education: 'Medzi dolnou šestkou a sedmičkou sa pri krčkoch zubov otvára medzizubný priestor.',
-    }),
-  chapter('map', 'Mapa chrupu', STORY_TIMING.map.lower[0], STORY_TIMING.map.close[0],
+  chapter('map', 'Mapa chrupu', mapStart, STORY_TIMING.map.close[0],
     STORY_TIMING.map.at, STORY_TIMING.map.at, ['Mapa chrupu.'], ''),
   chapter('closing', FINAL_SMILE_COPY.label, STORY_TIMING.map.close[0], 1, 1, 1,
     FINAL_SMILE_COPY.titleLines, FINAL_SMILE_COPY.text),
@@ -109,7 +111,6 @@ export const DENTAL_STORY = Object.freeze({
   fdi: Object.freeze({ hero: 36, distalNeighbor: 37, neighbors: Object.freeze([35, 36, 37]) }),
   // Centimetres in the native arch frame: buccal clearance and an occlusal lift.
   extractionOffset: Object.freeze([1.07, .63, .47]),
-  gapFocus: range(.594, seatedSpace), gapRelease: STORY_TIMING.return,
   brush: Object.freeze({
     appear: brushRange(.48, .502), align: brushRange(.48, .515), enter: brushRange(.515, .56),
     work: brushRange(.56, .68), withdraw: brushRange(.68, .714), fade: brushRange(.708, .72),
@@ -120,5 +121,5 @@ export const DENTAL_STORY = Object.freeze({
       [.62, .70, 1], [.64, .35, 0], [.68, 1, 1], [.714, 0, 0],
     ].map(([at, travel, stroke]) => Object.freeze([brushProgress(at), travel, stroke]))),
   }),
-  lower: range(STORY_TIMING.map.lower[0], .787), upper: range(.752, .841), fullHold: STORY_TIMING.finalHold,
+  lower: range(mapStart, .704), upper: range(.690, .819), fullHold: STORY_TIMING.finalHold,
 });

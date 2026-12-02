@@ -50,8 +50,6 @@ export async function measureSharedStage(page) {
       let mostCrown=0,mostRoot=0;
       for(let i=1;i<p.count;i++){if(p.getY(i)>p.getY(mostCrown))mostCrown=i;if(p.getY(i)<p.getY(mostRoot))mostRoot=i;}
       for(const [name,id] of [['cusp',mostCrown],['root apex',mostRoot]]){host.getVertexPosition(id,point).applyMatrix4(host.matrixWorld);sample(name);}
-    } else if(chapter==='space'){
-      point.fromArray(app.site.tightestGapFocusWorldCm);sample('36/37 contact');
     } else if(cleaning?.phase==='ready'){
       for(const patch of app.site.plaque.patches){
         const m=app.arch.teeth.get(patch.fdi).mesh;
