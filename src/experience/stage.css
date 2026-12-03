@@ -1,7 +1,4 @@
 :root {
-  --scene-bg: #e6f3fc;
-  --scene-bg-light: #f4fbff;
-  --scene-bg-deep: #d6edfa;
   --text-primary: #102a3a;
   --text-secondary: #486478;
   --text-muted: #587385;
@@ -42,9 +39,7 @@ html:has(#dental-journey[data-scroll-limited]) { overscroll-behavior-y: none; }
   height: 100svh;
   overflow: hidden;
   isolation: isolate;
-  background:
-    radial-gradient(ellipse at 56% 28%, var(--scene-bg-light), transparent 73%),
-    linear-gradient(155deg, var(--scene-bg), var(--scene-bg-deep));
+  background: var(--scene-backdrop);
 }
 .view-shell, .journey-scene-area, #journey-viewport {
   position: absolute;

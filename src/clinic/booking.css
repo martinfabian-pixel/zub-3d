@@ -6,7 +6,7 @@
 }
 
 .booking-form, .booking-done {
-  background: #fff;
+  background: rgb(242 249 253 / 84%);
   border: 1px solid var(--clinic-line, #c5d6d6);
   border-radius: 1.1rem;
   padding: clamp(1.1rem, 3.4vw, 2.5rem);
@@ -94,7 +94,7 @@
 .booking-slots .booking-choice > span { padding-inline: .85rem; }
 .booking-choice input:checked + span {
   border-color: var(--clinic-accent, #185966);
-  background: #eaf3f2;
+  background: var(--scene-bg-deep);
   box-shadow: inset 0 0 0 1px var(--clinic-accent, #185966);
 }
 .booking-choice input:focus-visible + span,
@@ -162,7 +162,7 @@
 }
 @media (hover: hover) {
   .booking-next:hover { background: #10434e; }
-  .booking-back:hover, .booking-choice:hover span { background: #eff6f6; }
+  .booking-back:hover, .booking-choice:hover span { background: var(--scene-bg); }
 }
 @media (max-width: 360px) {
   .booking-review > div { grid-template-columns: 1fr; gap: .1rem; }

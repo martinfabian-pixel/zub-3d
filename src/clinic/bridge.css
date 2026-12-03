@@ -33,14 +33,7 @@
   letter-spacing: -.05em;
   text-wrap: balance;
 }
-#clinic-story[data-handoff] #journey-stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(160deg, #f8fcfd, #f1f8fb);
-  opacity: var(--name-opacity);
-  pointer-events: none;
-}
+#clinic-story:is([data-handoff], [data-unavailable]) #journey-stage { background: transparent; }
 #clinic-story[data-handoff] #clinic-handoff { visibility: visible; opacity: var(--name-opacity); }
 #clinic-story[data-handoff] .view-shell {
   transform-origin: 70% 50%;

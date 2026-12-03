@@ -1,3 +1,12 @@
+:root {
+  --scene-bg: #e6f3fc;
+  --scene-bg-light: #f4fbff;
+  --scene-bg-deep: #d6edfa;
+  --scene-backdrop:
+    radial-gradient(ellipse at 56% 28%, var(--scene-bg-light), transparent 73%),
+    linear-gradient(155deg, var(--scene-bg), var(--scene-bg-deep));
+}
+
 #journey-startup { display: none; }
 
 body[data-journey-loading] {
@@ -21,9 +30,7 @@ body[data-journey-loading] #journey-startup {
   height: 100svh;
   place-items: center;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 56% 28%, var(--scene-bg-light, #f4fbff), transparent 73%),
-    linear-gradient(155deg, var(--scene-bg, #e6f3fc), var(--scene-bg-deep, #d6edfa));
+  background: var(--scene-backdrop);
 }
 
 .startup-portrait { display: block; position: relative; }

@@ -15,12 +15,12 @@
     main > #clinic-story { display: block; }
     #clinic-story #journey-stage { position: relative; height: auto; }
     #clinic-story #journey-stage > :not(noscript), #dental-journey, #clinic-handoff-track, .skip-link { display: none; }
-    #clinic-story .no-script { position: static; padding: 1.5rem; margin: 0; color: #173d4b; background: #e6f3fc; }
+    #clinic-story .no-script { position: static; padding: 1.5rem; margin: 0; color: #173d4b; }
     body[data-journey-loading] #journey-stage .no-script a { pointer-events: auto; }
   </style></noscript>
   <title><!--clinic-name--> — ZUB. a zubná ambulancia</title>
 </head>
-<body data-asset-base="./" data-journey-loading>
+<body class="clinic-site" data-asset-base="./" data-journey-loading>
   <a class="skip-link" href="#journey-canvas">Prejsť na 3D model</a>
   <main>
   <section id="clinic-story" aria-label="Interaktívna prezentácia ľudského chrupu">
