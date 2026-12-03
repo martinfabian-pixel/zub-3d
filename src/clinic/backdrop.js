@@ -64,7 +64,7 @@ export function createClinicBackdrop(host, canvas, requestRender, signal) {
     const grow = release * release * (3 - 2*release);
     const width = storyWidth + (fullWidth-storyWidth)*grow;
     const height = storyHeight + (fullHeight-storyHeight)*grow;
-    if (previous && previous.progress !== progress) teeth.clearFocus();
+    if (previous && previous.approach !== approach) teeth.clearFocus();
     if (previous && !moving && previous.release === release && previous.approach === approach &&
       previous.width === width && previous.height === height) return false;
     if (canvas.parentElement !== host) host.append(canvas);

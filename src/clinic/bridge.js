@@ -51,7 +51,9 @@ export function initClinicBridge() {
     // Both halves of the flight meet exactly when the clinic reaches the top
     // of the viewport. The six chapters keep their original scroll distance.
     const release = failed ? 0 : amount;
-    const distance = -clinicRect.top / Math.max(1, clinicRect.height - window.innerHeight);
+    // Measure travel in stable story viewports. Expanding a question or
+    // changing booking steps must not reposition teeth at rest.
+    const distance = -clinicRect.top / Math.max(1, 2 * height);
     const progress = clamp(distance);
     const flightChanged = flight.release !== release || flight.progress !== progress ||
       (release > 0 && flight.approach !== distance);

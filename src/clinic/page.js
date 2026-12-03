@@ -60,8 +60,7 @@ export function renderClinic(data = clinicContent) {
       <div class="sf-intro-content">
         <p class="sf-signature"><img src="./brand/molar-symbol.svg" width="32" height="32" alt="" loading="lazy">${html(data.designation)}</p>
         <h2 id="sf-name" class="sf-name">${renderDoctorName(data.name)}</h2>
-        <p class="sf-lead">${html(data.profile.introduction)}</p>
-        ${data.profile.text ? paragraph(data.profile.text) : ''}
+        <p class="sf-lead">${html(data.profile.introduction)}</p>${data.profile.text ? paragraph(data.profile.text) : ''}
         <header class="sf-header">
           <div class="sf-header-actions">
             <details class="sf-dropdown">

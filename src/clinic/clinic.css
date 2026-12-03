@@ -223,7 +223,11 @@
   color: var(--clinic-muted);
   font-size: .84rem;
 }
-.sf-colophon img { display: block; width: min(13.25rem, 100%); height: auto; }
+.sf-colophon .sf-wordmark {
+  width: min(13.25rem, 100%);
+  aspect-ratio: 238 / 56;
+}
+.sf-colophon img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .sf-colophon a { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; }
 
 @media (max-width: 48rem) {
