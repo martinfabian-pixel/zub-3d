@@ -31,6 +31,7 @@ export function initClinicNavigation() {
 
   const compact = matchMedia('(max-width: 64rem)');
   compact.addEventListener('change', closeMenu);
+  const viewport = window.visualViewport;
   let visible = false;
   let frame = 0;
   let marked;
@@ -53,8 +54,13 @@ export function initClinicNavigation() {
     frame = 0;
     measureHeader();
     if (!visible) return;
-    const readingLine = header.getBoundingClientRect().bottom + Math.max(24, Math.min(64, innerHeight * .1));
-    const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+    // Pinch zoom and the on-screen keyboard can move just the visible
+    // viewport. Native anchors still reserve the sticky header's height.
+    const top = viewport?.offsetTop ?? 0;
+    const height = viewport?.height ?? innerHeight;
+    const readingLine = Math.max(header.getBoundingClientRect().bottom, top + headerHeight)
+      + Math.max(24, Math.min(64, height * .1));
+    const atEnd = scrollY + top + height >= document.documentElement.scrollHeight - 2;
     const current = atEnd ? sections.at(-1) : sections.findLast(section => section.getBoundingClientRect().top <= readingLine);
     mark(current?.id);
   }
@@ -69,14 +75,17 @@ export function initClinicNavigation() {
     visible = entry.isIntersecting;
     if (visible) {
       window.addEventListener('scroll', scheduleRead, { passive: true });
+      viewport?.addEventListener('scroll', scheduleRead, { passive: true });
       scheduleRead();
     } else {
       window.removeEventListener('scroll', scheduleRead);
+      viewport?.removeEventListener('scroll', scheduleRead);
       closeMenu();
       mark(null);
     }
   }).observe(clinic);
   window.addEventListener('resize', scheduleRead);
+  viewport?.addEventListener('resize', scheduleRead);
   window.addEventListener('hashchange', scheduleRead);
   window.addEventListener('pageshow', scheduleRead);
 }

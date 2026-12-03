@@ -53,6 +53,20 @@ async function check(width) {
     await active('objednanie');
     await page.goForward();
     await active('kontakt');
+    if (width === 390 && browser.browserType().name() === 'chromium') {
+      const session = await page.context().newCDPSession(page);
+      await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 2});
+      await menu.focus();
+      await menu.press('Enter');
+      await header.locator('.sf-dropdown a[href="#cennik"]').press('Enter');
+      await active('cennik');
+      const visible = await page.evaluate(() => {
+        const top = document.getElementById('sf-prices-title').getBoundingClientRect().top - visualViewport.offsetTop;
+        return visualViewport.scale > 1.8 && top >= 0 && top < visualViewport.height;
+      });
+      assert.ok(visible, 'Magnified native anchor lands in the visible viewport');
+      await session.detach();
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     console.log(`${width}px – ${variant}, manual scroll, hash, back/forward and active navigation passed.`);
   } finally { await page.close(); }
