@@ -1,0 +1,173 @@
+[data-booking-demo] {
+  color: var(--clinic-ink, #193b44);
+  font-size: 1rem;
+  line-height: 1.5;
+  min-width: 0;
+}
+
+.booking-form, .booking-done {
+  background: #fff;
+  border: 1px solid var(--clinic-line, #c5d6d6);
+  border-radius: 1.1rem;
+  padding: clamp(1.1rem, 3.4vw, 2.5rem);
+}
+
+.booking-form [hidden] { display: none; }
+.booking-progress {
+  list-style: none;
+  margin: 0 0 1.8rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: .35rem;
+}
+.booking-progress li {
+  padding-top: .5rem;
+  border-top: 3px solid #d5e0e0;
+  color: #51666b;
+  font-size: .875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.booking-progress .is-complete { border-color: #83a7a7; }
+.booking-progress [aria-current] {
+  border-color: var(--clinic-accent, #185966);
+  color: var(--clinic-accent, #185966);
+  font-weight: 700;
+}
+
+.booking-step h3, .booking-done h3 {
+  font: inherit;
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  margin: 0;
+  scroll-margin-block: 6rem;
+}
+.booking-step > p, .booking-done > p { margin: .55rem 0 1.25rem; }
+.booking-step fieldset {
+  min-inline-size: 0;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.booking-step legend { margin-bottom: .5rem; padding: 0; font-weight: 600; }
+.booking-sr {
+  position: absolute;
+  block-size: 1px;
+  inline-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.booking-options { display: grid; gap: .55rem; }
+.booking-slots { display: flex; flex-wrap: wrap; }
+.booking-choice {
+  position: relative;
+  display: flex;
+  min-height: 46px;
+  cursor: pointer;
+  align-items: stretch;
+}
+.booking-choice > input {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--clinic-accent, #185966);
+}
+.booking-choice > span {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  padding: .65rem 1rem .65rem 2.75rem;
+  border: 1px solid #9ab0b3;
+  border-radius: .65rem;
+  color: inherit;
+  line-height: 1.3;
+}
+.booking-slots input { opacity: 0; }
+.booking-slots .booking-choice > span { padding-inline: .85rem; }
+.booking-choice input:checked + span {
+  border-color: var(--clinic-accent, #185966);
+  background: #eaf3f2;
+  box-shadow: inset 0 0 0 1px var(--clinic-accent, #185966);
+}
+.booking-choice input:focus-visible + span,
+.booking-fields input:focus-visible,
+.booking-form button:focus-visible,
+.booking-done button:focus-visible {
+  outline: 3px solid var(--clinic-accent, #185966);
+  outline-offset: 3px;
+}
+
+.booking-fields { display: grid; gap: 1rem; }
+.booking-fields label { display: grid; gap: .35rem; font-weight: 600; }
+.booking-fields input {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  padding: .6rem .8rem;
+  border: 1px solid #8da7aa;
+  border-radius: .6rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.booking-review { margin: .75rem 0 0; }
+.booking-review > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, .8fr) minmax(0, 1.2fr);
+  gap: .6rem;
+  padding-block: .6rem;
+  border-bottom: 1px solid var(--clinic-line, #c5d6d6);
+}
+.booking-review dt { color: #4a6369; }
+.booking-review dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.booking-error { color: #943b35; margin: .9rem 0; }
+.booking-error:empty { margin: 0; }
+.booking-fields [aria-invalid=true], .booking-choice [aria-invalid=true] + span { border-color: #943b35; }
+.booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .75rem;
+  margin-top: 1.6rem;
+}
+.booking-form button, .booking-done button {
+  border-radius: 100px;
+  padding: .65rem 1.25rem;
+  min-height: 46px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.booking-back {
+  color: var(--clinic-accent, #185966);
+  background: transparent;
+  border: 1px solid #9ab0b3;
+  margin-right: auto;
+}
+.booking-next {
+  background: var(--clinic-accent, #185966);
+  color: #fff;
+  border: 1px solid transparent;
+}
+@media (hover: hover) {
+  .booking-next:hover { background: #10434e; }
+  .booking-back:hover, .booking-choice:hover span { background: #eff6f6; }
+}
+@media (max-width: 360px) {
+  .booking-review > div { grid-template-columns: 1fr; gap: .1rem; }
+}
+@media (forced-colors: active) {
+  .booking-choice input:checked + span { outline: 2px solid Highlight; }
+  .booking-progress [aria-current] { border-color: Highlight; }
+}

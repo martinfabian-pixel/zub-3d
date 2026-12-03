@@ -1,10 +1,18 @@
-# ZUB — Čo sa deje medzi zubami
+# ZUB. a zubná ambulancia MUDr. Simony Fabian
 
-**[Otvoriť interaktívnu prezentáciu](https://martinfabian-pixel.github.io/zub-3d/)**
+**[Verejná 3D prezentácia](https://martinfabian-pixel.github.io/zub-3d/)** · **[Pracovný náhľad webu ambulancie](https://martinfabian-pixel.github.io/zub-3d-motion-preview/navrh-ambulancie/)**
 
 Príbeh vedie od celého chrupu k dolnej ľavej šestke **36** a jej rezu. Keď sa rez uzavrie, šestka sa vráti do oblúka a kamera sa vzdiali na mapu chrupu. V **Mape chrupu** nájdete čísla FDI pri všetkých 28 zuboch horného a dolného oblúka. Ťuknutím na korunku alebo jej číslo otvoríte anatomický model daného zuba aj s koreňmi. Môžete si ho otočiť, pozrieť jeho ilustračné vnútro a prečítať si, ako ho spoznáte a na čo slúži. Šípkami vedľa čísla prejdete k susednému zubu. Po návrate cez **Späť na mapu** uvidíte naposledy prezeraný zub označený v oblúku. [Mapa chrupu](https://martinfabian-pixel.github.io/zub-3d/?pohlad=mapa-chrupu) · [Detail hornej pravej trojky](https://martinfabian-pixel.github.io/zub-3d/?pohlad=mapa-chrupu&zub=13)
 
 Medzi šiestimi kapitolami sa pohybujete zvislým posunom alebo výberom názvu kapitoly. Na mobile vodorovným ťahom otáčate model. **Voľné 3D** pozastaví príbeh a umožní otáčanie v oboch osiach aj priblíženie dvoma prstami. Z mapy sa ďalším posunom vrátite k čelnému úsmevu. Pri úvodnom aj záverečnom úsmeve je pod tlačidlom **Ukážka čistenia** na výber zubná kefka a [medzizubná kefka medzi 36 a 37](https://martinfabian-pixel.github.io/zub-3d/?pohlad=cistenie-36-37).
+
+## Web ambulancie
+
+Hlavná stránka po šiestej kapitole pokračuje od záverečného úsmevu k predstaveniu MUDr. Simony Fabian. Posun funguje aj opačne. Samostatný vstup `/experience/` obsahuje pôvodnú 3D prezentáciu. Informácie o ambulancii dostane prehliadač už v HTML. Pri výpadku 3D sa k nim dá prejsť aj bez načítania modelov.
+
+Údaje upravte v [src/clinic/content.js](src/clinic/content.js). Pred ostrým spustením doplňte schválený profil, portrét s alternatívnym popisom, názov, mesto a fotografiu priestorov. Potrebné sú aj potvrdené služby a ceny, pokyny k prvej návšteve, informácie o prijímaní pacientov a poisťovniach, adresa, kontakty a ordinačné hodiny. Lokálne fotografie patria napríklad do `public/clinic-media/`, v konfigurácii sa uvádzajú ako `./clinic-media/portret.webp`. Prázdne kontakty nevytvoria tlačidlo ani odkaz na mapu.
+
+Objednávanie je štvorkroková ukážka v pamäti prehliadača. [demo-provider.js](src/clinic/demo-provider.js) poskytuje ilustračné návštevy a termíny, ktoré možno upraviť v `clinicContent.booking.visitTypes` a `days`. [booking.js](src/clinic/booking.js) rieši výber, validáciu a rekapituláciu. Po dokončení zahodí kontaktné údaje. Reálne termíny si vyžiadajú výber systému, overené prepojenie s kalendárom a samostatný adaptér pre dostupnosť aj potvrdenie rezervácie. Samotná zmena príznaku `booking.mode` prijímanie rezervácií nezapne.
 
 ## Spustenie
 
@@ -18,7 +26,7 @@ pnpm dev
 Otvorte **http://127.0.0.1:5173/**. Produkčná zostava: `pnpm build`; lokálny náhľad: `pnpm preview`. Stack zostáva Vite + Three.js r186, bez novej frameworkovej vrstvy a bez runtime CDN.
 
 - **Hlavná stránka:** [`/`](https://martinfabian-pixel.github.io/zub-3d/).
-- **Rovnaká prezentácia:** [`/experience/`](https://martinfabian-pixel.github.io/zub-3d/experience/).
+- **Samostatný 3D príbeh:** [`/experience/`](https://martinfabian-pixel.github.io/zub-3d/experience/).
 - **Schválený samostatný horný molár:** [`/prototype/`](https://martinfabian-pixel.github.io/zub-3d/prototype/).
 - **Pôvodný hlavný prehliadač:** [`/legacy/`](https://martinfabian-pixel.github.io/zub-3d/legacy/).
 

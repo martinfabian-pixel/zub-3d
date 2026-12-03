@@ -1,0 +1,110 @@
+/* Both rows share the existing canvas. The first is the original chapter
+   distance, the second is exclusively the handoff beyond the final smile. */
+#clinic-story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: calc(100svh * (1 + var(--journey-screens))) min(86svh, 800px);
+  position: relative;
+  isolation: isolate;
+}
+#clinic-story > #dental-journey { grid-area: 1 / 1; pointer-events: none; }
+#clinic-handoff-track { grid-area: 2 / 1; pointer-events: none; }
+#clinic-story > #journey-stage { grid-area: 1 / 1 / 3; align-self: start; z-index: 1; }
+#clinic-handoff {
+  position: absolute;
+  z-index: 2;
+  inset-inline: max(7vw, calc((100% - 1250px) / 2));
+  top: 50%;
+  width: min(45%, 42rem);
+  color: #193b44;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(calc(-45% + var(--name-offset, 0px)));
+}
+#clinic-handoff p {
+  margin: 0 0 1.1rem;
+  color: #185966;
+  font: 600 1rem/1.5 system-ui, sans-serif;
+}
+#clinic-handoff h2 {
+  margin: 0;
+  font: 400 clamp(3rem, 5.4vw, 6.1rem)/1.02 Georgia, "Times New Roman", serif;
+  letter-spacing: -.05em;
+  text-wrap: balance;
+}
+#clinic-story[data-handoff] #journey-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, #f8fcfd, #f1f8fb);
+  opacity: var(--name-opacity);
+  pointer-events: none;
+}
+#clinic-story[data-handoff] #clinic-handoff { visibility: visible; opacity: var(--name-opacity); }
+#clinic-story[data-handoff] .view-shell {
+  transform-origin: 70% 50%;
+  transform: translate(var(--smile-x), var(--smile-y)) scale(var(--smile-scale));
+  pointer-events: none;
+}
+#clinic-story[data-handoff] #journey-stage > :not(.view-shell, #clinic-handoff) {
+  opacity: var(--story-chrome-opacity) !important;
+  pointer-events: none;
+}
+#clinic-story[data-handoff] #journey-stage > :not(#clinic-handoff) * { pointer-events: none; }
+#clinic-story[data-unavailable="compact"] { grid-template-rows: auto 0; }
+#clinic-story[data-unavailable="compact"] #dental-journey {
+  height: calc(100svh * (1 + var(--journey-screens) * var(--journey-ready-limit, 0)));
+}
+#clinic-story[data-unavailable] #clinic-handoff { display: none; }
+#journey-clinic-fallback, #clinic-slow-access {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #185966;
+  font: 600 1rem/1.35 system-ui, sans-serif;
+  text-underline-offset: .25em;
+}
+#journey-to-clinic {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: .75rem;
+  border-radius: 100px;
+  color: #173d4b;
+  background: #f2f9fd;
+  text-decoration: none;
+  font: 600 .85rem/1.2 system-ui, sans-serif;
+}
+body[data-journey-loading] #journey-stage > #clinic-slow-access {
+  position: absolute;
+  z-index: 9;
+  left: max(1.25rem, env(safe-area-inset-left));
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  visibility: visible !important;
+  pointer-events: auto;
+}
+@media (max-width: 700px), (orientation: portrait) {
+  #clinic-handoff {
+    inset-inline: 8%;
+    width: auto;
+    top: 22%;
+    text-align: center;
+  }
+  #clinic-handoff h2 { font-size: clamp(2.85rem, 11vw, 4.1rem); }
+  #clinic-handoff p { margin-bottom: .6rem; }
+  #clinic-story[data-handoff] .view-shell { transform-origin: 50% 55%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #clinic-story { grid-template-rows: calc(100svh * (1 + var(--journey-screens))) 38svh; }
+  #clinic-story[data-handoff] .view-shell { transform: none; }
+  #clinic-handoff { transform: translateY(-45%); }
+}
+@media (prefers-reduced-motion: reduce) and (orientation: landscape) and (min-width: 701px) {
+  /* The unscaled closing smile can reach over the normal side column.
+     Give the stationary scene a caption below its silhouette instead. */
+  #clinic-handoff { top: auto; bottom: 8%; width: auto; transform: none; }
+  #clinic-handoff p { margin-bottom: .35rem; }
+  #clinic-handoff h2 { font-size: clamp(2rem, min(4.6vw, 8svh), 4.8rem); }
+}

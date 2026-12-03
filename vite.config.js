@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { renderClinic, renderDoctorName } from './src/clinic/page.js';
+import { clinicContent } from './src/clinic/content.js';
 
 // Model URLs must change with their contents: Pages/CDN caches must never pair
 // new optical shaders with an earlier generation of the anatomical asset.
@@ -32,6 +34,21 @@ for(const path of ['site.json']){
 }
 
 export default defineConfig({
+  plugins: [{
+    name: 'clinic-html',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        if (!html.includes('<!--clinic-page-->')) return html;
+        const text = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        const name = text(clinicContent.name);
+        const handoff = `<div id="clinic-handoff" inert><p>${text(clinicContent.designation)}</p><h2>${renderDoctorName(clinicContent.name)}</h2></div>`;
+        return html.replace('<!--clinic-name-->', () => name)
+          .replace('<!--clinic-handoff-->', () => handoff)
+          .replace('<!--clinic-page-->', () => renderClinic());
+      },
+    },
+  }],
   // Works both at /zub-3d/ on GitHub Pages and in a local preview.
   base: './',
   define: {

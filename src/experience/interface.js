@@ -63,6 +63,7 @@ export function createInterface({config,section,stage,signal,navigate,navigation
   const updatePicker=createChapterPicker(stage,steps,navigate,signal);
   const heroExplore=byId('journey-hero-explore'),freeExplore=byId('journey-explore');
   const modelButtons=['journey-hero-explore','journey-explore','journey-reset','journey-zoom-in','journey-zoom-out'].map(byId);
+  const clinicLink=byId('journey-to-clinic');
   let index=-1,liveReady=false,smallLayout,lastNavIndex,lastCopy;
   let lastExploreLabel;
   nav.replaceChildren();
@@ -129,6 +130,11 @@ export function createInterface({config,section,stage,signal,navigate,navigation
       lastNavIndex=navIndex;
       byId('journey-mobile-previous').disabled=navIndex===0;
       byId('journey-mobile-next').disabled=atEnd;
+    }
+    if(clinicLink){
+      const clinicAvailable=ready&&atEnd&&step.id==='closing'&&!cleaning&&!exploring;
+      clinicLink.hidden=!clinicAvailable;
+      byId('journey-mobile-next').hidden=clinicAvailable;
     }
     byId('journey-final-views').hidden=step.id!=='dentition'||sceneProgress<STORY_TIMING.atlas[0]||sceneProgress>STORY_TIMING.atlas[1];
     typography.update(step,state?.progress??progress,{mobile:small,reducedMotion,free:exploring,sceneProgress});

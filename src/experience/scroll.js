@@ -27,6 +27,7 @@ export function getJourneyScrollMetrics(section, stage) {
 export function createScrollDriver({ section, onProgress, stage, reduceMotionQuery = '(prefers-reduced-motion: reduce)' }) {
   const doc = section.ownerDocument, win = doc.defaultView;
   const motion = win.matchMedia(reduceMotionQuery);
+  const clinicShell = section.closest?.('#clinic-story');
   let frame = 0, lastProgress, lastMotion, disposed = false,lastTravel;
 
   const read = ({ top, travel }) => travel > 0 ? clamp(-top / travel) : Number(top < 0);
@@ -50,7 +51,12 @@ export function createScrollDriver({ section, onProgress, stage, reduceMotionQue
   function resized(){
     if(disposed)return;
     const {base,travel}=getJourneyScrollMetrics(section, stage);
-    if(lastTravel!==undefined&&Math.abs(travel-lastTravel)>.5&&lastProgress!==undefined)win.scrollTo({top:base+lastProgress*Math.max(0,travel),behavior:'instant'});
+    // Outside the chapters, native scroll belongs to the handoff/document.
+    // A rotating phone or the form keyboard must keep its reading position.
+    const pastStory=clinicShell&&
+      (clinicShell.hasAttribute('data-handoff')||clinicShell.hasAttribute('data-offscreen')||
+       section.hasAttribute('data-clinic-entry')||win.scrollY>base+lastTravel+1);
+    if(!pastStory&&lastTravel!==undefined&&Math.abs(travel-lastTravel)>.5&&lastProgress!==undefined)win.scrollTo({top:base+lastProgress*Math.max(0,travel),behavior:'instant'});
     lastTravel=travel;schedule();
   }
   function refresh() {

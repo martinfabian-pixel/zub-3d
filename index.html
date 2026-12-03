@@ -4,15 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#DCECF7" />
-  <meta name="description" content="Preskúmajte stavbu zdravého zuba a mapu chrupu. Pri úsmeve si môžete vybrať ukážku čistenia kefkou." />
+  <meta name="description" content="Preskúmajte chrup v interaktívnom 3D príbehu a spoznajte MUDr. Simonu Fabian a jej zubnú ambulanciu." />
   <link rel="icon" href="data:," />
   <link rel="preload" as="image" type="image/webp" fetchpriority="high" href="./src/experience/startup-molar.webp" />
   <link rel="stylesheet" href="./src/experience/startup-loader.css" />
-  <title>ZUB — Čo sa deje medzi zubami</title>
+  <link rel="stylesheet" href="./src/experience/stage.css" />
+  <link rel="stylesheet" href="./src/clinic/clinic.css" />
+  <noscript><style>
+    body[data-journey-loading] { overflow: auto; }
+    main > #clinic-story { display: block; }
+    #clinic-story #journey-stage { position: relative; height: auto; }
+    #clinic-story #journey-stage > :not(noscript), #dental-journey, #clinic-handoff-track, .skip-link { display: none; }
+    #clinic-story .no-script { position: static; padding: 1.5rem; margin: 0; color: #173d4b; background: #e6f3fc; }
+    body[data-journey-loading] #journey-stage .no-script a { pointer-events: auto; }
+  </style></noscript>
+  <title><!--clinic-name--> — ZUB. a zubná ambulancia</title>
 </head>
 <body data-asset-base="./" data-journey-loading>
   <a class="skip-link" href="#journey-canvas">Prejsť na 3D model</a>
-  <main id="dental-journey" aria-label="Interaktívna prezentácia ľudského chrupu">
+  <main>
+  <section id="clinic-story" aria-label="Interaktívna prezentácia ľudského chrupu">
     <div id="journey-stage">
       <div id="journey-startup" role="status">
         <span class="startup-portrait" aria-hidden="true">
@@ -45,6 +56,7 @@
             <span class="loading-mark" aria-hidden="true"></span>
             <span id="journey-message">Pripravujem dolnú šestku…</span>
             <button id="journey-retry" class="outline-button" type="button" hidden>Skúsiť znova</button>
+            <a id="journey-clinic-fallback" href="#ambulancia-web" hidden>Prejsť k ambulancii</a>
           </div>
         </div>
         </div>
@@ -76,8 +88,13 @@
         <div class="footer-meta"><button id="journey-notes" class="text-button" type="button" aria-haspopup="dialog">Výučbová ukážka · poznámky</button><a class="journey-credit" href="story-assets/credits.txt" target="_blank" rel="noopener">Modely: Dundee · CC BY 4.0 ↗</a></div>
       </div>
       <p id="journey-stage-live" class="sr-only" role="status" aria-live="polite"></p>
-      <noscript><p class="no-script">Pre interaktívne zobrazenie chrupu povoľte JavaScript.</p></noscript>
+      <!--clinic-handoff-->
+      <noscript><p class="no-script">Interaktívny príbeh potrebuje JavaScript. <a href="#o-simone">Prejsť k ambulancii</a></p></noscript>
     </div>
+    <div id="dental-journey" data-clinic-story aria-hidden="true"></div>
+    <div id="clinic-handoff-track" aria-hidden="true"></div>
+  </section>
+  <!--clinic-page-->
   </main>
   <dialog id="journey-help-dialog" aria-labelledby="help-title">
     <div class="dialog-heading"><span class="eyebrow">STRUČNÝ SPRIEVODCA</span><button id="journey-close-help" class="icon-button" type="button" aria-label="Zavrieť návod">×</button></div>
@@ -99,6 +116,6 @@
     <p class="help-note">Výučbová vizualizácia, nie klinicky validovaný návod. Fialová farba kefky neurčuje veľkosť. Vzniknutú dutinu čistenie neopraví.</p>
     <button id="journey-help-done" class="primary-button" type="button">Rozumiem <span aria-hidden="true">↗</span></button>
   </dialog>
-  <script type="module" src="./src/experience/main.js"></script>
+  <script type="module" src="./src/clinic/main.js"></script>
 </body>
 </html>

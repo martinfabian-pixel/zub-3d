@@ -45,6 +45,9 @@ export function createExperience(configuration=experienceConfig) {
   const canvas=document.querySelector('#journey-canvas');
   const section=document.querySelector('#dental-journey');
   const stage=document.querySelector('#journey-stage');
+  const clinicShell=section.closest('#clinic-story');
+  const clinicEntry=()=>section.hasAttribute('data-clinic-entry');
+  const offscreen=()=>clinicShell?.hasAttribute('data-offscreen');
   const startupHandoff=createStartupHandoff(stage,requestRender,skipOpening);
   const status=document.querySelector('#journey-status');
   const message=document.querySelector('#journey-message');
@@ -54,13 +57,13 @@ export function createExperience(configuration=experienceConfig) {
   const profile=chooseQuality(config);
   const query=new URLSearchParams(location.search), qa=query.has('qa'), clay=query.get('material')==='clay';
   const clinicView=readClinicView(query);
-  let pendingClinicView=clinicView;
+  let pendingClinicView=clinicEntry()?null:clinicView;
   let linkedTooth=clinicView===clinicViews.map ? query.get('zub') : null;
   let renderer,scene,arch,lighting,rig,controls,scroll,adaptive,observer,hero,atlas,upperMolar;
   let site,plaque,brush,path,view,annotations,heroAnatomy,fullArchAnatomy,mapUI;
   let studyReady=false,flightReady=false,crownsReady=false,storyReady=false;
   const anatomyLimit=config.presentation.steps.find(step=>step.id==='anatomy').start-.001;
-  let cleaningLoadError=null;
+  let cleaningLoadError=null,failedCleaningLink=false;
   const scrollReadiness=createScrollReadiness(0);
   const navigationTarget=()=>focusOrigin?.next??scrollReadiness.pendingTarget??navigationMotion?.target??null;
   const historyEntry=performance.getEntriesByType('navigation')[0]?.type;
@@ -69,11 +72,11 @@ export function createExperience(configuration=experienceConfig) {
   if(historyEntry==='reload'){
     try{const previous=Number.parseFloat(sessionStorage.getItem(resumeKey));if(Number.isFinite(previous))savedProgress=previous;}catch{}
   }
-  let resumeProgress=!clinicView&&(historyEntry==='reload'||historyEntry==='back_forward')&&Number.isFinite(savedProgress)
+  let resumeProgress=!clinicEntry()&&!clinicView&&(historyEntry==='reload'||historyEntry==='back_forward')&&Number.isFinite(savedProgress)
     ? THREE.MathUtils.clamp(savedProgress,0,1) : null;
-  const playOpening=!clinicView&&historyEntry!=='back_forward'&&(resumeProgress??0)<.002;
+  const playOpening=!clinicEntry()&&!clinicView&&historyEntry!=='back_forward'&&(resumeProgress??0)<.002;
   if(playOpening)startupHandoff.startPosterTurn();
-  history.scrollRestoration='manual';
+  if(!clinicEntry())history.scrollRestoration='manual';
   const dentalState={brushPose:{}};
   const openingState={brushPose:{}},openingOffset=new THREE.Vector3();
   sampleDentalStory(0,dentalState);
@@ -311,7 +314,7 @@ export function createExperience(configuration=experienceConfig) {
     requestRender();
   }
 
-  function requestRender() {if(!disposed&&ready&&!document.hidden&&!frame)frame=requestAnimationFrame(render);}
+  function requestRender() {if(!disposed&&ready&&!document.hidden&&!offscreen()&&!frame)frame=requestAnimationFrame(render);}
   function skipOpening(){
     openingSkipped=true;
     requestRender();
@@ -376,14 +379,21 @@ export function createExperience(configuration=experienceConfig) {
     windowEnabled=false;windowChoice=null;
     manual.phase='returning';manual.began=performance.now();requestRender();
   }
-  function finishManualCleaning() {
+  function finishManualCleaning(departing=false) {
     const saved=manual;
     if(!saved)return;
     manual=null;manualPointer=null;manualClock=0;
     windowChoice=null;windowEnabled=false;
     document.querySelector('#journey-annotations').hidden=false;
-    controls.enabled=true;controls.setFree(saved.wasExploring);
-    exploring=saved.wasExploring;inspectionProgress=saved.resume;
+    controls.enabled=true;
+    controls.setFree(!departing&&saved.wasExploring);
+    exploring=!departing&&saved.wasExploring;inspectionProgress=saved.resume;
+    if(departing){
+      manualCleaning.endDrag();
+      manualUI.update({active:false});
+      view.restore(neutralView,{instant:true});
+      return;
+    }
     progress=saved.resume;storyProgress=saved.resume;renderProgress=saved.resume;
     ui.scrollTo(saved.resume,true);applyState(saved.resume,true);
     view.restore(saved.savedView,{instant:true});
@@ -423,6 +433,7 @@ export function createExperience(configuration=experienceConfig) {
     status.hidden=false;status.classList.add('error');status.classList.toggle('is-upcoming',upcoming);
     status.setAttribute('role','alert');message.textContent=text;retry.hidden=false;
     canvas.dataset.error=error?.message??text;
+    if(clinicShell)section.dispatchEvent(new CustomEvent('clinic-fallback',{detail:{recoverable:upcoming}}));
     if(!upcoming){
       ready=false;canvas.dataset.ready='false';
       if(!crownsReady)canvas.style.visibility='hidden';
@@ -451,8 +462,9 @@ export function createExperience(configuration=experienceConfig) {
     updateClinicShare();
     if(ready){
       const atBoundary=scrollReadiness.limit<1&&progress>=scrollReadiness.limit-.002;
-      status.hidden=!atBoundary;
-      if(atBoundary&&!atlasError){
+      const lessonNotice=failedCleaningLink&&dentalState.chapterId==='dentition'&&!manual&&!brushingRun;
+      status.hidden=!atBoundary&&!lessonNotice;
+      if(atBoundary&&!atlasError&&!lessonNotice){
         status.classList.add('is-upcoming');message.textContent='Načítavam ďalšiu časť…';
       }
     }
@@ -579,6 +591,9 @@ export function createExperience(configuration=experienceConfig) {
     if(manual){reducedMotion=Boolean(motion);return null;}
     if(playOpening&&!openingComplete){
       reducedMotion=Boolean(motion);
+      // The clinic adds document below the loading boundary. Discard a native
+      // fling during the opening just as the standalone story's scrollbar does.
+      if(clinicShell&&next>0&&!clinicEntry()&&!clinicShell.hasAttribute('data-unavailable'))ui.scrollTo(0,true);
       requestRender();
       return rig.pose;
     }
@@ -587,7 +602,7 @@ export function createExperience(configuration=experienceConfig) {
     }
     if(!navigationMotion&&scrollReadiness.pendingTarget!==null&&next<progress-.002)scrollReadiness.cancel();
     const sample=scrollReadiness.sample(next);
-    if(sample.blocked&&next-sample.progress>.00025)ui.scrollTo(sample.progress,true);
+    if(sample.blocked&&next-sample.progress>.00025&&!clinicEntry()&&!clinicShell?.hasAttribute('data-unavailable'))ui.scrollTo(sample.progress,true);
     progress=sample.progress;reducedMotion=Boolean(motion);
     if(focusOrigin&&!focusLeavesStory&&beyondFocusedOverview(progress)){
       leaveExplore();
@@ -776,7 +791,7 @@ export function createExperience(configuration=experienceConfig) {
   }
   function render(now) {
     frame=0;
-    if(disposed||document.hidden||!ready){lastFrame=0;return;}
+    if(disposed||document.hidden||offscreen()||!ready){lastFrame=0;return;}
     if(manual){renderManual(now);return;}
     if(!openingComplete){
       if(playOpening&&!reducedMotion&&(!openingSkipped||!crownsReady)){
@@ -990,16 +1005,20 @@ export function createExperience(configuration=experienceConfig) {
   window.addEventListener('pagehide',(e)=>{
     if(ready){
       saveStoryPosition();
-      try{history.replaceState({...history.state,zubStory2AtlasProgress:resumeProgress??progress},'');}catch{}
+      try{history.replaceState({...history.state,zubStory2AtlasProgress:resumeProgress??progress,
+        ...(clinicShell?{zubClinicDocument:Boolean(offscreen()||clinicShell.hasAttribute('data-handoff'))}:{})},'');}catch{}
     }
     if(!e.persisted)dispose();
   },{signal});
   // Any new user gesture takes precedence over an in-flight button journey.
-  window.addEventListener('wheel',cancelNavigation,{passive:true,signal});
+  const outsideStory=event=>clinicShell&&(clinicShell.hasAttribute('data-handoff')||offscreen()||
+    event.target.closest?.('#ambulancia-web'));
+  window.addEventListener('wheel',event=>{if(!outsideStory(event))cancelNavigation();},{passive:true,signal});
   window.addEventListener('pointerdown',(event)=>{
-    if(!event.target.closest?.('#journey-mobile-next, #journey-mobile-previous, .journey-step, #journey-home, #journey-show-all'))cancelNavigation();
+    if(!outsideStory(event)&&!event.target.closest?.('#journey-mobile-next, #journey-mobile-previous, .journey-step, #journey-home, #journey-show-all'))cancelNavigation();
   },{passive:true,signal});
   window.addEventListener('keydown',(event)=>{
+    if(outsideStory(event))return;
     if(!event.defaultPrevented&&event.key==='Escape'&&manual&&!document.querySelector('dialog[open]')){
       event.preventDefault();exitManualCleaning();return;
     }
@@ -1011,6 +1030,28 @@ export function createExperience(configuration=experienceConfig) {
     }
     if(!event.defaultPrevented&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key)&&
       !event.target.closest?.('button, select, input, textarea'))cancelNavigation();
+  },{signal});
+  if(clinicShell)section.addEventListener('clinic-boundary',()=>{
+    if(clinicEntry()&&!openingComplete){
+      openingSkipped=true;pendingClinicView=null;
+      startupHandoff.finish();
+    }
+    if(clinicShell.hasAttribute('data-handoff')||offscreen()){
+      cancelNavigation();
+      if(manual)finishManualCleaning(true);
+      stopFullBrushing();
+      leaveExplore();
+      if(ready&&scrollReadiness.limit===1)setProgress(1);
+    }
+    if(offscreen()){
+      if(frame)cancelAnimationFrame(frame);
+      frame=0;lastFrame=0;progressFrame=0;adaptive?.endInteraction();
+      if(focusOrigin){focusLeavesStory=true;finishAtlasFocus();}
+      renderProgress=storyProgress;
+    }else {
+      scroll?.refresh();
+      requestRender();
+    }
   },{signal});
   window.addEventListener('resize',()=>{navigationMotion=null;},{signal});
   document.addEventListener('visibilitychange',()=>{
@@ -1039,6 +1080,10 @@ export function createExperience(configuration=experienceConfig) {
     Object.assign(controller,{rig,site,plaque,brush,path,annotations,timeline:finalTimelines[finalView]});
   }
   function publishStoryReadiness(){
+    if(clinicEntry()&&crownsReady&&!openingComplete){
+      openingComplete=true;
+      releaseOpeningWork?.();
+    }
     storyReady=crownsReady&&studyReady&&openingComplete;
     canvas.dataset.assetsReady=String(storyReady);
     const limit=!crownsReady||!openingComplete?0:heroAnatomy?1:anatomyLimit;
@@ -1083,6 +1128,15 @@ export function createExperience(configuration=experienceConfig) {
       brush=candidateBrush;plaque=candidatePlaque;cleaningWindow=candidateWindow;
       path=brushPath;site=value;cleaningTimeline=timeline;studyReady=true;
       Object.assign(controller,{site,plaque,brush,path});
+      if(failedCleaningLink){
+        failedCleaningLink=false;
+        status.classList.remove('error','is-upcoming');
+        status.setAttribute('role','status');
+        retry.hidden=true;
+        delete canvas.dataset.error;
+        const clinicFallback=document.getElementById('journey-clinic-fallback');
+        if(clinicFallback)clinicFallback.hidden=true;
+      }
       void cleaningWindow.prewarm(renderer,rig.camera,scene).catch(error=>console.warn('Cleaning window warm-up:',error));
       publishStoryReadiness();
       return true;
@@ -1090,7 +1144,11 @@ export function createExperience(configuration=experienceConfig) {
       if(!alive())return false;
       cleaningLoadError=error;
       if(pendingClinicView===clinicViews.cleaning){
-        showError('Ukážku medzizubnej kefky sa nepodarilo načítať. Skúste to znova.',error);
+        // The requested lesson has its own optional asset. Its failure must
+        // not strand a clinic visitor behind a loading cover over a usable arch.
+        failedCleaningLink=Boolean(clinicShell&&crownsReady);
+        if(failedCleaningLink)pendingClinicView=null;
+        showError('Ukážku medzizubnej kefky sa nepodarilo načítať. Skúste to znova.',error,{upcoming:failedCleaningLink});
       }
       requestRender();
       return false;
@@ -1151,7 +1209,7 @@ export function createExperience(configuration=experienceConfig) {
       void prepareCleaning(siteRequest);
       const mayWarmLesson=async()=>{
         await afterPaint();
-        return alive()&&!manual&&!interaction&&!scrolling&&!navigationMotion&&!fullArchFocus.engaged&&!brushingRun;
+        return alive()&&!offscreen()&&!manual&&!interaction&&!scrolling&&!navigationMotion&&!fullArchFocus.engaged&&!brushingRun;
       };
       void fullArchAnatomy.prewarmStory(renderer,scene,rig.camera,mayWarmLesson).catch(error=>console.warn('Dental layers warm-up:',error));
     } catch(error) {
