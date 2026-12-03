@@ -18,8 +18,10 @@ Okolo zostavy zachovajte voľný priestor aspoň vo veľkosti jednej osminy jej 
 | --- | --- | --- | --- |
 | Hlavička vrátane mobilného menu | `#143E49` | `#EBF6FC` | 10,53 : 1 |
 | Kontaktná pätička | `#F5FBFD` | `#193D47` | 11,17 : 1 |
+| Aktívna položka otvoreného mobilného menu | `#185966` | `#F2F9FD` | 7,42 : 1 |
+| Ostatné položky otvoreného mobilného menu | `#48636A` | `#F2F9FD` | 6,04 : 1 |
 | Ikona na ukážkovom svetlom paneli prehliadača | `#143E49` | `#FFFFFF` | 11,57 : 1 |
-| Ukážka ikony v tmavom režime | `#F5FBFD` | `#202124` | 15,41 : 1 |
+| Ikona na tmavom systémovom pozadí Chromium (`Canvas`) | `#F5FBFD` | `#121212` | 17,93 : 1 |
 
 Vzpriamené písmo **Libre Caslon Text Regular** od Pabla Impallariho je v podpise prevedené na krivky. Licencia SIL Open Font License 1.1 povoľuje použitie v logách. Prehliadač dostáva hotové cesty SVG. [Zdroj písma a licencia](https://github.com/google/fonts/tree/main/ofl/librecaslontext) · [Použitie v grafike](https://openfontlicense.org/how-to-use-ofl-fonts/)
 
