@@ -60,6 +60,7 @@
 }
 #journey-to-clinic {
   display: inline-flex;
+  gap: .3em;
   justify-content: center;
   align-items: center;
   min-height: 44px;

@@ -121,6 +121,8 @@ export function initBooking(root, config) {
     function report(field, text) {
       clearError();
       invalidField = field;
+      const legend = field.closest('fieldset')?.querySelector('legend');
+      (legend || field.closest('label')).after(error);
       error.textContent = text;
       field.setAttribute('aria-invalid', 'true');
       field.setAttribute('aria-describedby', error.id);

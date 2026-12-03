@@ -1,4 +1,5 @@
 import { clinicContent } from './content.js';
+import { down, outward } from './icons.js';
 
 const links = [
   ['o-simone', 'O Simone'], ['ambulancia', 'Ambulancia'], ['starostlivost', 'Starostlivosť'],
@@ -7,16 +8,14 @@ const links = [
 
 const entity = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => entity[char]);
-const arrow = '<span class="sf-arrow" aria-hidden="true">↗</span>';
 const navLinks = () => links.map(([id, label]) => `<a href="#${id}">${label}</a>`).join('');
 const paragraph = (value) => `<p>${html(value)}</p>`;
 const list = (items) => `<ul>${items.map((item) => `<li>${html(item)}</li>`).join('')}</ul>`;
 
-// Keep the title with the first name when the heading wraps.
 export function renderDoctorName(name) {
-  const [title, firstName, ...familyName] = name.trim().split(/\s+/);
-  if (!familyName.length) return html(name);
-  return `<span class="sf-name-start">${html(title)} ${html(firstName)}</span> ${html(familyName.join(' '))}`;
+  const [title, ...givenAndFamilyName] = name.trim().split(/\s+/);
+  if (!givenAndFamilyName.length) return html(name);
+  return `<span class="sf-name-title">${html(title)}</span> ${html(givenAndFamilyName.join(' '))}`;
 }
 
 function photo(image, placeholder, className) {
@@ -35,19 +34,22 @@ function renderContact(data) {
     location && paragraph(location),
     phone && `<a href="tel:${html(phone.replace(/[^\d+]/g, ''))}">${html(phone)}</a>`,
     email && `<a href="mailto:${html(email)}">${html(email)}</a>`,
-    location && /^https?:\/\//i.test(mapUrl) && `<a href="${html(mapUrl)}">Zobraziť na mape ${arrow}</a>`,
+    location && /^https?:\/\//i.test(mapUrl) && `<a href="${html(mapUrl)}">Zobraziť na mape ${outward}</a>`,
   ].filter(Boolean);
   return contactLines.length ? `<address>${contactLines.join('')}</address>` : paragraph(data.contactNote);
 }
 
 export function renderClinic(data = clinicContent) {
-  const monogram = `<span class="sf-initials" aria-hidden="true">${html(data.initials)}</span>`;
   const practice = data.practiceName || 'O ambulancii';
   return `<section id="ambulancia-web" aria-label="${html(data.designation)}">
     <header class="sf-header">
       <div class="sf-shell sf-header-inner">
         <a class="sf-wordmark" href="#o-simone" aria-label="${html(data.name)} – O Simone">
-          <picture><source media="(max-width: 23rem)" srcset="./brand/sf-symbol.svg"><img src="./brand/sf-logo.svg" width="210" height="44" alt=""></picture>
+          <picture>
+            <source media="(max-width: 25rem)" srcset="./brand/molar-symbol.svg" width="64" height="64">
+            <source media="(max-width: 43rem)" srcset="./brand/molar-compact.svg" width="156" height="44">
+            <img src="./brand/molar-logo.svg" width="238" height="56" alt="" loading="lazy">
+          </picture>
         </a>
         <nav class="sf-nav-desktop" aria-label="Sekcie ambulancie">${navLinks()}</nav>
         <div class="sf-header-actions">
@@ -55,7 +57,7 @@ export function renderClinic(data = clinicContent) {
             <summary>Menu <span class="sf-menu-icon" aria-hidden="true"></span></summary>
             <nav aria-label="Sekcie ambulancie na mobile">${navLinks()}</nav>
           </details>
-          <a class="sf-cta" href="#objednanie">Objednať sa ${arrow}</a>
+          <a class="sf-cta" href="#objednanie">Objednať sa</a>
         </div>
       </div>
     </header>
@@ -67,9 +69,9 @@ export function renderClinic(data = clinicContent) {
           <h2 id="sf-name" class="sf-name">${renderDoctorName(data.name)}</h2>
           <p class="sf-lead">${html(data.profile.introduction)}</p>
           ${paragraph(data.profile.text)}
-          <a class="sf-text-link" href="#prva-navsteva">Informácie o prvej návšteve <span aria-hidden="true">↓</span></a>
+          <a class="sf-text-link" href="#prva-navsteva">Informácie o prvej návšteve ${down}</a>
         </div>
-        ${photo(data.profile.photo, monogram, 'sf-portrait')}
+        ${photo(data.profile.photo, '', 'sf-portrait')}
       </div>
     </section>
 
@@ -79,7 +81,7 @@ export function renderClinic(data = clinicContent) {
         <div>
           <h2 class="sf-title" id="sf-practice-title">${html(practice)}</h2>
           ${paragraph(data.practice.text)}
-          <a class="sf-text-link" href="#kontakt">Kontaktné informácie <span aria-hidden="true">↓</span></a>
+          <a class="sf-text-link" href="#kontakt">Kontaktné informácie ${down}</a>
         </div>
       </div>
     </section>
@@ -125,7 +127,7 @@ export function renderClinic(data = clinicContent) {
           <div><h3>${html(data.practiceName || 'Kde nás nájdete')}</h3>${renderContact(data)}</div>
           <div><h3>Ordinačné hodiny</h3>${data.hours.length ? dataRows(data.hours, 'days', 'time') : paragraph(data.hoursNote)}</div>
         </div>
-        <div class="sf-colophon"><img src="./brand/sf-logo-light.svg" width="210" height="44" alt="${html(data.name)}"><a href="./story-assets/credits.txt">3D modely · University of Dundee · CC BY 4.0 ${arrow}</a></div>
+        <div class="sf-colophon"><img src="./brand/molar-logo-light.svg" width="238" height="56" loading="lazy" alt="${html(data.name)}"><a href="./story-assets/credits.txt">3D modely · University of Dundee · CC BY 4.0 ${outward}</a></div>
       </div>
     </footer>
   </section>`;

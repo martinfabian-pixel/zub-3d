@@ -28,7 +28,7 @@ export function createFullArchBrushingControls({ stage, signal, onToggle, onNext
       <button type="button" class="outline-button full-arch-brushing-regular">Zubná kefka</button>
       <button type="button" class="outline-button full-arch-brushing-interdental">Medzizubná kefka</button>
     </div>
-    <a class="full-arch-brushing-source" href="https://www.mouthhealthy.org/all-topics-a-z/brushing-your-teeth" target="_blank" rel="noopener" hidden>Technika podľa ADA ↗</a>`;
+    <a class="full-arch-brushing-source" href="https://www.mouthhealthy.org/all-topics-a-z/brushing-your-teeth" target="_blank" rel="noopener" hidden>Technika podľa ADA <svg class="journey-link-icon" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12l8-8M4 4h8v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`;
   stage.querySelector('.journey-copy').append(container);
   const copy = container.querySelector('.full-arch-brushing-copy');
   const label = copy.querySelector('strong');

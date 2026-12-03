@@ -86,7 +86,14 @@ export function createBookingCalendar(root, { timesForDate, onSelect }) {
         button.setAttribute('aria-label', `${formatVisitDate(key)}, ${status}`);
         button.setAttribute('aria-pressed', String(key === selected));
         if (!available) button.setAttribute('aria-disabled', 'true');
-        if (key === today) button.setAttribute('aria-current', 'date');
+        if (key === today) {
+          button.setAttribute('aria-current', 'date');
+          const label = document.createElement('small');
+          label.className = 'booking-today';
+          label.textContent = 'Dnes';
+          label.setAttribute('aria-hidden', 'true');
+          button.append(label);
+        }
         cell.append(button);
       }
     }

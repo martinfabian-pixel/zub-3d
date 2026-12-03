@@ -1,8 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <title>SF</title>
-  <style>g{fill:#193e4a}@media(prefers-color-scheme:dark){g{fill:#f5fbfd}}</style>
-  <g>
-    <path d="M25.3 7.9C22.9 5.3 19.3 4 15.4 4 8.6 4 3.2 8.7 3.2 15.1c0 5.4 3.6 8.4 9.2 11.1 3.3 1.6 5.9 3.2 5.9 6.4 0 3.3-2.4 5.5-6 5.5-3.5 0-6.7-1.6-9.2-4.9L.9 38c2.6 3.6 6.7 6 11.8 6 6.9 0 12.2-4.7 12.2-11.4 0-5.9-3.9-9.2-9.9-12.1-3.3-1.6-5.3-3-5.3-5.6 0-2.8 2.2-5 5.7-5 2.9 0 5.5 1.2 7.5 3.3Z"/>
-    <path d="M29.3 6.2c6.9 1.2 12.3-.1 17.8-3.1l-.5 6.1c-3.5 2.1-7.7 3.4-11.8 3.8l-.6 8.5c4.4-.2 8.1-1.5 11.1-3.1l-.5 5.9c-3 1.7-6.8 2.9-11 3.3l-1 14.3-6.4 2.1Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>MUDr. Simona Fabian</title>
+  <metadata>Silhouette adapted from Mandibular First Molar by University of Dundee, School of Dentistry (Emily McDougall, Dr Andrew Mason, Mark Roughley), CC BY 4.0. https://sketchfab.com/3d-models/mandibular-first-molar-e1c919d6603846eca873154eeededdd6 · https://creativecommons.org/licenses/by/4.0/</metadata>
+  <style>path{fill:#143E49}@media(prefers-color-scheme:dark){path{fill:#F5FBFD}}</style>
+  <path fill-rule="evenodd" d="M4.6 8.1C5.4 5.7 7.3 2.1 9.7 1.8c1.9-.3 3.1 1.2 4.5.7C15.9 1.8 16.5.6 18.4 1c1.8.4 3.2 1.9 4.6 2.1 2.2.3 3.3 2.2 3.6 4.7.4 3.2-.3 5.6-1.1 8 .5 1.8 1.4 3.4 1.8 5.6.7 3.7 1 7.2.3 8.6-.4.8-1.1.5-2-.6-1.2-1.5-2.2-2.6-4-4.1-1.5-1.2-2.6-3-3.6-3.5-.3 1 .6 3.4 1.1 5.5.8 2.8.7 4.7-1.2 3.7-2.7-1.4-5.3-3.7-7-6.7-1.4-2.4-2.1-5.2-3.1-7C6.5 15.6 3.7 11.7 4.6 8.1ZM7.1 8.4c1.7-2.1 3.6-2.8 5.8-1.9 1.7.7 2.2.6 3.3-.6 2-2.2 3.8-2 6.7-.5-2.9-.1-3.6.2-4.8 1.7-1.5 1.8-3 2.2-5.1 1.4-2.7-1.1-3.6-.4-5.9-.1Z"/>
 </svg>

@@ -1,7 +1,6 @@
 // Approved practice information belongs here. Leave unpublished details empty.
 export const clinicContent = {
   name: 'MUDr. Simona Fabian',
-  initials: 'SF',
   designation: 'Zubná ambulancia',
   practiceName: '',
   city: '',

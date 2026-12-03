@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const { chromium, webkit } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
+const url = new URL(process.env.DENTAL_STORY_TEST_URL || 'http://127.0.0.1:4173/');
+assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
+url.hash = 'o-simone';
+const browser = process.env.CLINIC_TEST_WEBKIT === '1' ? await webkit.launch() : await chromium.launch({channel: 'chrome'});
+
+async function check(width) {
+  const page = await browser.newPage({viewport: {width, height: 844}, hasTouch: width < 800});
+  const header = page.locator('.sf-header');
+  const menu = header.locator('summary');
+  async function active(id) {
+    await page.waitForFunction(id => {
+      const current = [...document.querySelectorAll('.sf-header [aria-current="location"]')];
+      return current.length && current.every(link => link.hash === '#' + id);
+    }, id);
+  }
+  async function clickSection(name) {
+    if (await menu.isVisible()) await menu.click();
+    await header.getByRole('link', {name, exact: true}).click();
+  }
+  try {
+    await page.goto(url.href);
+    await active('o-simone');
+    await header.locator('.sf-wordmark img').evaluate(image => image.decode());
+    const headerImage = await header.locator('img').evaluate(image => image.currentSrc.split('/').pop());
+    const variant = width <= 400 ? 'symbol' : width <= 688 ? 'compact' : 'logo';
+    assert.equal(headerImage, `molar-${variant}.svg`);
+    const brand = await header.locator('.sf-wordmark').boundingBox();
+    const cta = await header.locator('.sf-cta').boundingBox();
+    assert.ok(brand.x + brand.width < cta.x && Math.abs(brand.y - cta.y) < 12, 'Brand and actions fit on the same row');
+    if (await menu.isVisible()) {
+      await menu.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await header.locator('details').getAttribute('open'), '');
+      await page.keyboard.press('Escape');
+      assert.ok(await menu.evaluate(el => !el.parentElement.open && document.activeElement === el));
+    }
+    await clickSection('Cenník');
+    await active('cennik');
+    const startingHistory = await page.evaluate(() => history.length);
+    await page.locator('#starostlivost').evaluate(el => el.scrollIntoView({block: 'start'}));
+    await active('starostlivost');
+    assert.equal(new URL(page.url()).hash, '#cennik');
+    assert.equal(await page.evaluate(() => history.length), startingHistory);
+    await header.locator('.sf-cta').click();
+    await active('objednanie');
+    await clickSection('Kontakt');
+    await active('kontakt');
+    await page.goBack();
+    await active('objednanie');
+    await page.goForward();
+    await active('kontakt');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    console.log(`${width}px – ${variant}, manual scroll, hash, back/forward and active navigation passed.`);
+  } finally { await page.close(); }
+}
+
+try {
+  for (const width of [320, 360, 390, 430, 820, 1440]) await check(width);
+} finally { await browser.close(); }

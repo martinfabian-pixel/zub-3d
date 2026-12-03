@@ -91,11 +91,34 @@
   line-height: 1.3;
 }
 .booking-slots input { opacity: 0; }
-.booking-slots .booking-choice > span { padding-inline: .85rem; }
+.booking-slots .booking-choice > span { padding-inline: 2rem .85rem; }
+.booking-slots .booking-choice > span::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: .72rem;
+  top: 50%;
+  width: .68rem;
+  height: .68rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
 .booking-choice input:checked + span {
   border-color: var(--clinic-accent, #185966);
   background: var(--scene-bg-deep);
   box-shadow: inset 0 0 0 1px var(--clinic-accent, #185966);
+}
+.booking-slots input:checked + span {
+  background: var(--clinic-accent, #185966);
+  color: #fff;
+}
+.booking-slots input:checked + span::before {
+  width: .38rem;
+  height: .7rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  transform: translateY(-62%) rotate(45deg);
 }
 .booking-choice input:focus-visible + span,
 .booking-fields input:focus-visible,
@@ -130,7 +153,7 @@
 }
 .booking-review dt { color: #4a6369; }
 .booking-review dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.booking-error { color: #943b35; margin: .9rem 0; }
+.booking-error { color: #913c36; margin: .45rem 0 .7rem; font-weight: 600; }
 .booking-error:empty { margin: 0; }
 .booking-fields [aria-invalid=true], .booking-choice [aria-invalid=true] + span { border-color: #943b35; }
 .booking-actions {
@@ -162,6 +185,7 @@
 }
 .booking-calendar {
   max-inline-size: 25rem;
+  container-type: inline-size;
   font-variant-numeric: tabular-nums;
 }
 .booking-month {
@@ -197,9 +221,10 @@
 .booking-calendar td { padding: 1px; }
 .booking-calendar [data-date] {
   position: relative;
-  display: block;
+  display: grid;
+  place-content: center;
   width: 100%;
-  min-height: 44px;
+  min-height: 46px;
   padding: .3rem 0;
   border-radius: .65rem;
   border: 1px solid var(--clinic-line, #c5d6d6);
@@ -213,9 +238,14 @@
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: currentColor;
-  bottom: .28rem;
-  inset-inline-start: calc(50% - 2px);
+  border: 2px solid currentColor;
+  top: .32rem;
+  inset-inline-end: .36rem;
+}
+.booking-calendar .booking-today {
+  font-size: min(.7rem, 5cqi);
+  font-weight: 650;
+  line-height: 1.1;
 }
 .booking-calendar [data-date][aria-disabled] {
   background: transparent;
@@ -229,15 +259,35 @@
   background: var(--clinic-accent, #185966);
   border-color: var(--clinic-accent, #185966);
 }
-.booking-calendar [data-date]:focus-visible { z-index: 1; outline-offset: -2px; }
-.booking-calendar [aria-pressed=true]:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.booking-calendar [data-date][aria-pressed=true]::after {
+  width: .27rem;
+  height: .52rem;
+  border-radius: 0;
+  border-width: 0 1.5px 1.5px 0;
+  top: .44rem;
+  inset-inline-end: .5rem;
+  transform: rotate(45deg);
+}
+#ambulancia-web .booking-calendar [data-date]:focus-visible {
+  z-index: 1;
+  outline: 2px dashed currentColor;
+  outline-offset: -4px;
+}
+.booking-form :is(button,input) { scroll-margin-block: calc(var(--clinic-header-height) + .75rem) 1rem; }
 @media (hover: hover) {
   .booking-next:hover { background: #10434e; }
-  .booking-back:hover, .booking-choice:hover span { background: var(--scene-bg); }
+  .booking-back:hover, .booking-choice:hover input:not(:checked) + span { background: var(--scene-bg); }
   .booking-calendar [data-date]:not([aria-disabled]):hover,
   .booking-month button:not(:disabled):hover { border-color: var(--clinic-accent, #185966); }
 }
+@media (max-width: 25rem) {
+  .booking-calendar { margin-inline: -.45rem; }
+  .booking-calendar td { padding-inline: 0; }
+}
 @media (max-width: 360px) {
+  .booking-form { margin-inline: calc(4px - var(--sf-gutter)); padding-inline: .875rem; }
+  .booking-calendar { margin-inline: -.875rem; }
+  .booking-month { padding-inline: .65rem; }
   .booking-review > div { grid-template-columns: 1fr; gap: .1rem; }
 }
 @media (forced-colors: active) {

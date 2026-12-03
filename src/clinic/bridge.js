@@ -1,4 +1,5 @@
 import './bridge.css';
+import { down } from './icons.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const ease = value => value * value * (3 - 2 * value);
@@ -18,7 +19,7 @@ export function initClinicBridge() {
   const continueLink = document.createElement('a');
   continueLink.id = 'journey-to-clinic';
   continueLink.href = '#ambulancia-web';
-  continueLink.textContent = 'K Simone ↓';
+  continueLink.innerHTML = `K Simone ${down}`;
   continueLink.hidden = true;
   next.after(continueLink);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');

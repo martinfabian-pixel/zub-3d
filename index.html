@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#DCECF7" />
   <meta name="description" content="Preskúmajte chrup v interaktívnom 3D príbehu a spoznajte MUDr. Simonu Fabian a jej zubnú ambulanciu." />
-  <link rel="icon" type="image/svg+xml" sizes="any" href="./brand/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" sizes="any" href="./brand/favicon.svg?v=molar-36" />
   <link rel="preload" as="image" type="image/webp" fetchpriority="high" href="./src/experience/startup-molar.webp" />
   <link rel="stylesheet" href="./src/experience/startup-loader.css" />
   <link rel="stylesheet" href="./src/experience/stage.css" />
@@ -35,14 +35,14 @@
         <button class="brand" id="journey-home" type="button" aria-label="ZUB — späť na začiatok">ZUB<span class="brand-dot">.</span><span class="brand-caption">Čo sa deje medzi zubami</span></button>
         <div class="header-actions">
           <button id="journey-help" class="text-button" type="button" aria-haspopup="dialog">Ovládanie <span aria-hidden="true">?</span></button>
-          <button id="journey-show-all" class="outline-button" type="button">Celý chrup <span aria-hidden="true">↗</span></button>
+          <button id="journey-show-all" class="outline-button" type="button">Celý chrup <svg class="journey-link-icon" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12l8-8M4 4h8v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </header>
       <section class="journey-copy" data-annotation-obstacle aria-labelledby="journey-title">
         <p id="journey-step-number" aria-hidden="true">01 / 06</p>
         <h1 id="journey-title"><span>Celý chrup.</span></h1>
         <p id="journey-description">Kde je dolná ľavá šestka? V režime Anatómia si môžete prezrieť každý z 28 zubov.</p>
-        <button id="journey-hero-explore" class="primary-button" type="button" disabled hidden>Preskúmať v 3D <span aria-hidden="true">↗</span></button>
+        <button id="journey-hero-explore" class="primary-button" type="button" disabled hidden>Preskúmať v 3D <svg class="journey-link-icon" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12l8-8M4 4h8v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div id="journey-final-views" role="group" aria-label="Pohľad na chrup" hidden>
           <button id="journey-view-smile" type="button" aria-pressed="true">Úsmev</button>
           <button id="journey-view-anatomy" type="button" aria-pressed="false">Anatómia</button>
@@ -85,7 +85,7 @@
           </div>
           <button id="journey-mobile-next" class="chapter-arrow" type="button" aria-label="Ďalšia kapitola">→</button>
         </nav>
-        <div class="footer-meta"><button id="journey-notes" class="text-button" type="button" aria-haspopup="dialog">Výučbová ukážka · poznámky</button><a class="journey-credit" href="story-assets/credits.txt" target="_blank" rel="noopener">Modely: Dundee · CC BY 4.0 ↗</a></div>
+        <div class="footer-meta"><button id="journey-notes" class="text-button" type="button" aria-haspopup="dialog">Výučbová ukážka · poznámky</button><a class="journey-credit" href="story-assets/credits.txt" target="_blank" rel="noopener">Modely: Dundee · CC BY 4.0 <svg class="journey-link-icon" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12l8-8M4 4h8v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
       </div>
       <p id="journey-stage-live" class="sr-only" role="status" aria-live="polite"></p>
       <!--clinic-handoff-->
@@ -114,7 +114,7 @@
       <p>Podklady: <a href="https://www.nidcr.nih.gov/health-info/tooth-decay/more-info/tooth-decay-process" target="_blank" rel="noopener">NIDCR</a>, <a href="https://www.nhs.uk/live-well/healthy-teeth-and-gums/how-to-keep-your-teeth-clean/" target="_blank" rel="noopener">NHS</a>. Nie je náhradou individuálneho odborného odporúčania.</p>
     </details>
     <p class="help-note">Výučbová vizualizácia, nie klinicky validovaný návod. Fialová farba kefky neurčuje veľkosť. Vzniknutú dutinu čistenie neopraví.</p>
-    <button id="journey-help-done" class="primary-button" type="button">Rozumiem <span aria-hidden="true">↗</span></button>
+    <button id="journey-help-done" class="primary-button" type="button">Rozumiem</button>
   </dialog>
   <script type="module" src="./src/clinic/main.js"></script>
 </body>

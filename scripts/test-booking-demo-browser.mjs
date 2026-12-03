@@ -20,7 +20,11 @@ async function exerciseCalendar(page, booking, use, next, back) {
   await use(next);
   assert.match(await error.innerText(), /deň|dátum/i);
   assert.match(await heading.innerText(), /december 2027/i);
-  assert.equal(await date('2027-12-30').getAttribute('aria-current'), 'date');
+  const today = date('2027-12-30');
+  assert.equal(await today.getAttribute('aria-current'), 'date');
+  assert.ok(await today.getByText('Dnes', { exact: true }).isVisible(),
+    'Today stays visibly labelled even when it offers no times');
+  assert.equal(await today.isEnabled(), false);
   // It is still Wednesday in California, but Wednesday's illustrative slots have expired in Bratislava.
   const yesterday = date('2027-12-29');
   assert.equal(await yesterday.isEnabled(), false);

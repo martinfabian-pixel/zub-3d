@@ -119,7 +119,8 @@ html:has(#dental-journey[data-scroll-limited]) { overscroll-behavior-y: none; }
   font-size: 13px;
   white-space: nowrap;
 }
-.outline-button span { margin-left: 8px; }
+.journey-link-icon { width: .9em; height: .9em; vertical-align: -.06em; flex: none; }
+.outline-button span, .outline-button .journey-link-icon { margin-left: 8px; }
 .outline-button:hover, .chapter-arrow:hover { background: #f9fdff; }
 
 .journey-copy {
@@ -394,7 +395,7 @@ dialog h2 { font-size: 26px; line-height: 1.2; margin: 16px 0; }
   .header-actions { gap: 15px; }
   .text-button, .outline-button { font-size: 11px; }
   .outline-button { min-height: 36px; padding-inline: 12px; }
-  .outline-button span { margin-left: 4px; }
+  .outline-button span, .outline-button .journey-link-icon { margin-left: 4px; }
   #journey-step-number { font-size: 12px; margin-bottom: 13px; }
   h1 { font-size: var(--title-size); line-height: 1.035; margin-bottom: 13px; }
   #journey-description { font-size: 15px; line-height: 1.4; max-width: 219px; }
