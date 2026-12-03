@@ -23,6 +23,7 @@
 <body class="clinic-site" data-asset-base="./" data-journey-loading>
   <a class="skip-link" href="#journey-canvas">Prejsť na 3D model</a>
   <main>
+  <div class="clinic-backdrop" inert aria-hidden="true"></div>
   <section id="clinic-story" aria-label="Interaktívna prezentácia ľudského chrupu">
     <div id="journey-stage">
       <div id="journey-startup" role="status">
@@ -88,7 +89,6 @@
         <div class="footer-meta"><button id="journey-notes" class="text-button" type="button" aria-haspopup="dialog">Výučbová ukážka · poznámky</button><a class="journey-credit" href="story-assets/credits.txt" target="_blank" rel="noopener">Modely: Dundee · CC BY 4.0 <svg class="journey-link-icon" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12l8-8M4 4h8v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
       </div>
       <p id="journey-stage-live" class="sr-only" role="status" aria-live="polite"></p>
-      <!--clinic-handoff-->
       <noscript><p class="no-script">Interaktívny príbeh potrebuje JavaScript. <a href="#o-simone">Prejsť k ambulancii</a></p></noscript>
     </div>
     <div id="dental-journey" data-clinic-story aria-hidden="true"></div>

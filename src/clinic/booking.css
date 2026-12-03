@@ -6,9 +6,10 @@
 }
 
 .booking-form, .booking-done {
-  background: rgb(242 249 253 / 84%);
-  border: 1px solid var(--clinic-line, #c5d6d6);
-  border-radius: 1.1rem;
+  background: linear-gradient(118deg, rgb(249 253 255 / 96%), rgb(237 248 253 / 90%));
+  border: 1px solid #ffffffdf;
+  border-radius: clamp(1.3rem, 2.2vw, 2rem);
+  box-shadow: 0 14px 60px #2c677415, inset 0 0 0 1px #56798512;
   padding: clamp(1.1rem, 3.4vw, 2.5rem);
 }
 
@@ -23,7 +24,7 @@
 }
 .booking-progress li {
   padding-top: .5rem;
-  border-top: 3px solid #d5e0e0;
+  border-top: 2px solid #c1d5dc;
   color: #51666b;
   font-size: .875rem;
   line-height: 1.4;
@@ -179,7 +180,7 @@
   margin-right: auto;
 }
 .booking-next {
-  background: var(--clinic-accent, #185966);
+  background: #123d48;
   color: #fff;
   border: 1px solid transparent;
 }

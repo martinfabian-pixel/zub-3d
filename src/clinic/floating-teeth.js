@@ -1,111 +1,165 @@
-import {
-  Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
-  PerspectiveCamera, Scene, Vector3,
-} from 'three';
+import { Euler, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from 'three';
 
-// Each lane is outside the column used for reading. The nearer molar travels
-// farther and turns more than the small, distant premolar.
-const flights = [
-  { fdi: 36, side: 1, lane: .77, start: .59, travel: 1.48, height: .35, depth: .85, yaw: .85, roll: -.47 },
-  { fdi: 21, side: -1, lane: .80, start: .27, travel: 1.17, height: .25, depth: -.55, yaw: -.45, roll: .36 },
-  { fdi: 24, side: 1, lane: .85, start: .06, travel: .94, height: .25, depth: -1.30, yaw: .38, roll: .38 },
-  { fdi: 13, side: -1, lane: .83, start: .80, travel: .76, height: .31, depth: .28, yaw: -.9, roll: -.32 },
-];
-
-function enamel(source) {
-  // The G channel stores tissue roughness, R separates enamel and cementum,
-  // and A carries the model's contact detail. Borrow the existing texture.
-  const tissue = source.material.userData.ownedUniforms?.toothRegions.value;
-  const material = new MeshStandardMaterial({
-    name: 'Ambulancia · sklovina a koreň',
-    color: new Color('#fafaf7'),
-    roughness: tissue ? .85 : .43,
-    roughnessMap: tissue ?? null,
-    metalness: 0,
-  });
-  if (tissue) {
-    material.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
-        vec4 tissue = texture2D(roughnessMap, vRoughnessMapUv);
-        float roughnessFactor = clamp(roughness * tissue.g, 0.32, 0.77);
-        diffuseColor.rgb *= mix(vec3(0.84, 0.81, 0.76), vec3(1.0), tissue.r);
-        diffuseColor.rgb *= mix(0.86, 1.0, tissue.a);
-      `);
-    };
-  }
-  return material;
+const { smoothstep, smootherstep, lerp } = MathUtils;
+const tau = Math.PI * 2;
+// Alternate front and back teeth along both edges. Each lane wraps beyond
+// the visible frame, so scrolling backwards retraces the very same flight.
+const stations = [6, 2, 5, 0, 4, 3, 1];
+function flightFor(fdi) {
+  const quadrant = Math.floor(fdi / 10), number = fdi % 10;
+  const side = quadrant === 1 || quadrant === 4 ? -1 : 1;
+  const upper = quadrant < 3;
+  const station = (stations[number-1] * 2 + Number(upper) + (side < 0 ? 4 : 0)) % 14;
+  const near = [13, 24, 36, 47].includes(fdi);
+  const variation = ((number * 19 + quadrant * 11) % 23) / 22;
+  const depth = near ? .96 : .11 + ((station * 3 + quadrant) % 8) * .10;
+  return {
+    side, upper, depth, phase: (station + .08 + .83 * variation) / 14,
+    speed: .61 + depth * .51 + quadrant * .017,
+    delay: (7 - number) * .012 + Number(upper) * .014,
+    lane: near ? .82 : .48 + variation * .66,
+    yaw: side * (.25 + ((number + quadrant) % 4) * .38),
+    roll: side * (.32 + ((number * 3 + quadrant) % 5) * .19),
+  };
 }
 
-export function createClinicTeeth() {
-  const scene = new Scene();
-  const camera = new PerspectiveCamera(32, 1, .1, 24);
-  camera.position.z = 8;
-  const halfField = Math.tan(camera.fov * Math.PI / 360);
-  scene.add(new HemisphereLight(0xfffdfa, 0xc3dce6, 1.55));
-  const key = new DirectionalLight(0xfffaf4, 2.25);
-  key.position.set(-4, 6, 5);
-  const rim = new DirectionalLight(0xe4f6ff, 1.5);
-  rim.position.set(4, 2, -3);
-  scene.add(key, rim);
+function slotFor(item) {
+  return {
+    item, fdi:item.entry.fdi, ...flightFor(item.entry.fdi),
+    crownCenter: item.crown.geometry.boundingBox.getCenter(new Vector3()),
+    rootCenter: item.mesh.geometry.boundingBox.getCenter(new Vector3()),
+    rootHeight: item.mesh.geometry.boundingBox.getSize(new Vector3()).y,
+    crownMatrix: new Matrix4(), rootMatrix: new Matrix4(),
+    screen: new Vector2(), radius: 0, focus: 0,
+  };
+}
 
-  const teeth = flights.map(flight => {
-    const pivot = new Group();
-    pivot.name = `Clinic FDI ${flight.fdi}`;
-    scene.add(pivot);
-    return { flight, pivot, mesh: null, nativeHeight: 0 };
-  });
-  const center = new Vector3();
+/** Repose the actual registered crown/root pairs for one render pass. Both
+ * surfaces travel on the same transform while their original shader uncovers
+ * the roots. No mesh, texture, camera or light is duplicated for the clinic. */
+export function createClinicTeeth(arch) {
+  const teeth = Array.from(arch.teeth.values(), slotFor);
+  const backing = arch.object.getObjectByName('Discreet enamel-coloured smile contact backing');
+  const smileCenter = arch.landmarks.smile().getCenter(new Vector3());
+  const cameraToArch = new Matrix4(), matrix = new Matrix4();
+  const cameraRotation = new Quaternion(), rotation = new Quaternion(), endRotation = new Quaternion();
+  const angles = new Euler(0,0,0,'ZXY');
+  const pivot = new Vector3(), position = new Vector3(), target = new Vector3(), scale = new Vector3();
+  const projected = new Vector3(), offset = new Vector3();
+  let selected = null, moving = false;
 
-  function render(renderer, arch, progress, width, height) {
-    if (!(width > 0 && height > 0)) return;
-    const aspect = width / height;
-    if (camera.aspect !== aspect) {
-      camera.aspect = aspect;
-      camera.updateProjectionMatrix();
-    }
-    const narrow = width < 680;
-    const p = Math.min(1, Math.max(0, progress));
+  function pointAt(x, y, toggle=false) {
+    let hit = null, best = 1;
     for (const tooth of teeth) {
-      const { flight, pivot } = tooth;
-      const source = arch?.teeth.get(flight.fdi)?.mesh;
-      pivot.visible = Boolean(source) && (!narrow || flight.fdi !== 13);
-      if (!pivot.visible) continue;
-
-      if (tooth.mesh?.geometry !== source.geometry) {
-        if (tooth.mesh) {
-          pivot.remove(tooth.mesh);
-          tooth.mesh.material.dispose();
-        }
-        // createArch computes the local bounds when it attaches a tooth.
-        // All native models point crown-up along +Y before seating in the jaw.
-        const bounds = source.geometry.boundingBox;
-        tooth.nativeHeight = bounds.max.y - bounds.min.y;
-        tooth.mesh = new Mesh(source.geometry, enamel(source));
-        tooth.mesh.position.copy(bounds.getCenter(center)).negate();
-        pivot.add(tooth.mesh);
-      }
-
-      // Wrap only once the entire tooth has travelled beyond the viewport.
-      // The path has no elapsed-time state, including on reverse and direct jumps.
-      const path = (flight.start + p * flight.travel) % 1;
-      const turn = 2 * Math.PI * path;
-      const z = flight.depth + .32 * Math.sin(turn);
-      const halfHeight = (camera.position.z - z) * halfField;
-      const lane = narrow ? .83 : flight.lane;
-      const x = flight.side * (lane + .12 * Math.cos(turn + flight.yaw));
-      pivot.position.set(x * halfHeight * aspect, (path - .5) * 3.2 * halfHeight, z);
-      pivot.rotation.set(.38 + .29 * Math.sin(turn), flight.yaw + (path - .5) * 2.6,
-        flight.roll + .31 * Math.cos(turn + flight.yaw), 'ZXY');
-      const screenHeight = Math.min(height * flight.height, width * flight.height * 1.45);
-      // Perspective supplies the gentle size change as the tooth moves in depth.
-      pivot.scale.setScalar(screenHeight / height * (2 * camera.position.z * halfField) / tooth.nativeHeight);
+      if (!tooth.radius) continue;
+      const distance = Math.hypot(x - tooth.screen.x, y - tooth.screen.y) / tooth.radius;
+      if (distance < best) { best = distance; hit = tooth.fdi; }
     }
-    renderer.render(scene, camera);
+    if (toggle && hit === selected) hit = null;
+    if (selected === hit) return false;
+    selected = hit;
+    return true;
+  }
+  function clearFocus() {
+    if (selected === null) return false;
+    selected = null;
+    return true;
   }
 
-  function dispose() {
-    for (const tooth of teeth) tooth.mesh?.material.dispose();
-    scene.clear();
+  function render(renderer, scene, camera, release, approach, width, height, dt) {
+    camera.updateMatrixWorld(true);
+    arch.object.updateWorldMatrix(true,false);
+    cameraToArch.copy(arch.object.matrixWorld).invert().multiply(camera.matrixWorld);
+    cameraToArch.decompose(position,cameraRotation,scale);
+    const worldScale = scale.y;
+    const smileDepth = -projected.copy(smileCenter).applyMatrix4(arch.object.matrixWorld)
+      .applyMatrix4(camera.matrixWorldInverse).z;
+    const lens = camera.projectionMatrix.elements;
+    const narrow = width < 700;
+    const previousBacking = backing?.material.opacity;
+    if (backing) backing.material.opacity *= 1 - smoothstep(release,0,.18);
+    moving = false;
+    for (const tooth of teeth) {
+      const { item, side, depth } = tooth;
+      const { crown, mesh, smilePose } = item;
+      tooth.crownMatrix.copy(crown.matrix); tooth.rootMatrix.copy(mesh.matrix);
+      tooth.mix = item.smileMix.value; tooth.opacity = mesh.material.opacity;
+      tooth.crownVisible = crown.visible; tooth.rootVisible = mesh.visible;
+      tooth.crownShadow = crown.castShadow; tooth.rootShadow = mesh.castShadow;
+
+      const t = smootherstep(release,tooth.delay,.94);
+      // Reveal the root while its crown is just leaving the bite, before the
+      // silhouettes separate enough for a partial root to read as a cut cap.
+      const roots = smoothstep(release,.018 + tooth.delay * .28,.22 + tooth.delay * .45);
+      // Use unwrapped trajectories during the breakup. They meet the scrolling
+      // field with the same first derivative; the only wrap is well offscreen.
+      const drift = approach < 0 ? .43 * Math.tanh(approach/.43) : approach;
+      const flight = tooth.phase + drift * tooth.speed;
+      const travel = approach < 0 ? flight : flight % 1;
+      const angle = tau * travel, swing = Math.sin(t * Math.PI);
+      const active = selected === tooth.fdi && release > .73 ? 1 : 0;
+      tooth.focus = MathUtils.damp(tooth.focus,active,18,dt);
+      if (Math.abs(tooth.focus-active) < .002) tooth.focus = active;
+      else moving = true;
+
+      // These are positions on the actual shifted story camera sensor. Use
+      // its principal point too: a rotated or zoomed smile must not recenter.
+      const y = (travel - .5) * 4.65 + .035 * tooth.focus;
+      const margin = tooth.lane + (narrow ? .06 : 0) +
+        .18 * Math.sin(angle + tooth.yaw) + .08 * Math.cos(angle * 2 + tooth.roll);
+      const x = side * (margin - smoothstep(Math.abs(y),.28,.97) * (1-depth) * .25);
+      const z = Math.max(camera.near * 2, smileDepth * (1.45 - depth * .75 + .08 * Math.cos(angle)));
+      const size = Math.min(height * (.061 + .31 * depth), width * (.085 + .31 * depth));
+      const localScale = size / height * (2*z / lens[5]) * worldScale / tooth.rootHeight;
+      target.set((x+lens[8])*z/lens[0], (y+lens[9])*z/lens[5], -z).applyMatrix4(cameraToArch);
+
+      pivot.copy(tooth.crownCenter).lerp(tooth.rootCenter,roots);
+      position.copy(pivot).applyMatrix4(smilePose.matrix).lerp(target,t);
+      offset.set(side * .10 * swing * z/lens[0], (tooth.upper ? 1 : -1) * .17 * swing * z/lens[5],
+        depth * .065 * swing * z).applyQuaternion(cameraRotation);
+      position.addScaledVector(offset,worldScale);
+      endRotation.setFromEuler(angles.set(.50 + .33 * Math.cos(angle + tooth.yaw) - tooth.focus * .18,
+        tooth.yaw + Math.sin(angle) * .79 + side * tooth.focus * .48,
+        (tooth.upper ? Math.PI : 0) + tooth.roll + .26 * Math.cos(angle + tooth.yaw)));
+      endRotation.premultiply(cameraRotation);
+      rotation.copy(smilePose.rotation).slerp(endRotation,t);
+      scale.setScalar(localScale).lerp(smilePose.scale,1-t);
+      projected.copy(position).applyMatrix4(arch.object.matrixWorld).project(camera);
+      tooth.screen.set((projected.x+1)*width*.5,(1-projected.y)*height*.5);
+      tooth.radius = release > .73 ? Math.max(19,size * .48) : 0;
+      position.sub(offset.copy(pivot).multiply(scale).applyQuaternion(rotation));
+      matrix.compose(position,rotation,scale);
+      crown.matrix.copy(matrix); mesh.matrix.copy(matrix);
+      crown.matrixWorldNeedsUpdate = mesh.matrixWorldNeedsUpdate = true;
+
+      const mix = 1 - roots;
+      item.smileMix.value = mix;
+      crown.visible = mix > item.crownThreshold;
+      mesh.visible = roots > 0;
+      mesh.material.opacity = lerp(1, .49 + .50 * depth, t);
+      crown.castShadow = crown.visible && release < .46;
+      mesh.castShadow = false;
+    }
+    try {
+      renderer.info.reset();
+      renderer.render(scene,camera);
+    } finally {
+      if (backing) backing.material.opacity = previousBacking;
+      for (const tooth of teeth) {
+        const { item } = tooth, { crown, mesh } = item;
+        item.smileMix.value = tooth.mix;
+        mesh.material.opacity = tooth.opacity;
+        crown.visible = tooth.crownVisible; mesh.visible = tooth.rootVisible;
+        crown.castShadow = tooth.crownShadow; mesh.castShadow = tooth.rootShadow;
+        crown.matrix.copy(tooth.crownMatrix); mesh.matrix.copy(tooth.rootMatrix);
+        crown.updateMatrixWorld(true); mesh.updateMatrixWorld(true);
+      }
+    }
+    return moving;
   }
-  return { render, dispose };
+  function reset() {
+    selected = null; moving = false;
+    for (const tooth of teeth) { tooth.focus = 0; tooth.radius = 0; }
+  }
+  return { render, pointAt, clearFocus, reset };
 }

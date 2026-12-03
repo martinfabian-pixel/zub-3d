@@ -11,7 +11,6 @@ export function initClinicBridge() {
   const marker = document.getElementById('dental-journey');
   const stage = document.getElementById('journey-stage');
   const track = document.getElementById('clinic-handoff-track');
-  const title = document.getElementById('clinic-handoff');
   const clinic = document.getElementById('ambulancia-web');
   const fallback = document.getElementById('journey-clinic-fallback');
   const modelShortcut = document.querySelector('.skip-link[href="#journey-canvas"]');
@@ -22,12 +21,11 @@ export function initClinicBridge() {
   continueLink.innerHTML = `K Simone ${down}`;
   continueLink.hidden = true;
   next.after(continueLink);
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const compact = matchMedia('(max-width: 700px), (orientation: portrait)');
   const listeners = new AbortController();
   const { signal } = listeners;
   const changedControls = new Set();
-  let frame = 0, lastPhase, lastVisible, lastAmount, lastCompact;
+  let frame = 0, lastPhase, lastVisible;
+  const flight = marker.clinicFlight = { release: 0, approach: 0, progress: 0 };
   const hashTarget = () => document.getElementById(location.hash.slice(1));
   const restored = ['reload', 'back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type);
   let awaitingClinic = clinic.contains(hashTarget()) || (restored && history.state?.zubClinicDocument);
@@ -41,33 +39,40 @@ export function initClinicBridge() {
     frame = 0;
     const height = stage.offsetHeight;
     const trackRect = track.getBoundingClientRect();
-    const amount = trackRect.height ? clamp((height - trackRect.top) / trackRect.height) : 0;
+    // Fragment targets round to device pixels. Leave the fully seated smile
+    // interactive when its nominal end falls between two CSS pixels.
+    const amount = trackRect.height > 2 ? clamp((height - trackRect.top - 1) / (trackRect.height - 2)) : 0;
     const failed = shell.hasAttribute('data-unavailable');
     const stageVisible = stage.getBoundingClientRect().bottom > 1;
-    const clinicVisible = clinic.getBoundingClientRect().top < window.innerHeight - 1;
-    const phase = failed ? !stageVisible : amount > .002;
+    const clinicRect = clinic.getBoundingClientRect();
+    const clinicVisible = clinicRect.top < window.innerHeight - 1;
+    if (failed) shell.toggleAttribute('data-reading-clinic', clinicVisible);
+    const phase = failed ? !stageVisible : amount > 0;
+    // Both halves of the flight meet exactly when the clinic reaches the top
+    // of the viewport. The six chapters keep their original scroll distance.
+    const release = failed ? 0 : amount;
+    const distance = -clinicRect.top / Math.max(1, clinicRect.height - window.innerHeight);
+    const progress = clamp(distance);
+    const flightChanged = flight.release !== release || flight.progress !== progress ||
+      (release > 0 && flight.approach !== distance);
+    if (release !== flight.release) {
+      stage.style.setProperty('--story-chrome-opacity', String(1 - ease(clamp(release / .18))));
+      stage.style.setProperty('--still-smile-opacity', String(1 - ease(clamp((release - .06) / .56))));
+    }
+    flight.release = release;
+    flight.approach = distance;
+    flight.progress = progress;
     const entering = marker.hasAttribute('data-clinic-entry');
     if (clinicVisible) awaitingClinic = false;
-    const clinicActive = clinicVisible || failed || awaitingClinic;
+    const clinicActive = (phase && clinicVisible) || failed || awaitingClinic;
     if (clinic.inert === clinicActive) clinic.inert = !clinicActive;
-    if (title.inert !== (amount < .36 || failed)) title.inert = amount < .36 || failed;
-    if (!failed && amount > 0 && (amount !== lastAmount || compact.matches !== lastCompact)) {
-      const progress = ease(amount);
-      stage.style.setProperty('--story-chrome-opacity', String(1 - ease(clamp(amount / .27))));
-      stage.style.setProperty('--name-opacity', String(ease(clamp((amount - .24) / .56))));
-      stage.style.setProperty('--name-offset', (motion.matches ? 0 : (1 - progress) * 28) + 'px');
-      stage.style.setProperty('--smile-scale', String(1 - progress * (compact.matches ? .15 : .22)));
-      stage.style.setProperty('--smile-x', (compact.matches ? 0 : progress * 2) + '%');
-      stage.style.setProperty('--smile-y', (progress * (compact.matches ? 4 : -1.5)) + '%');
-    }
-    lastAmount = amount; lastCompact = compact.matches;
     if (lastPhase !== phase || lastVisible !== stageVisible) {
       if (phase !== lastPhase) {
         shell.toggleAttribute('data-handoff', phase && !failed);
         if (modelShortcut) modelShortcut.inert = phase;
         if (phase) {
           for (const element of stage.children) {
-            if (element === title || element.inert) continue;
+            if (element.inert) continue;
             element.inert = true;
             changedControls.add(element);
           }
@@ -81,7 +86,9 @@ export function initClinicBridge() {
       lastPhase = phase; lastVisible = stageVisible;
       marker.dispatchEvent(new CustomEvent('clinic-boundary'));
     }
-    if (!stageVisible && !failed) marker.dispatchEvent(new Event('clinic-backdrop-scroll'));
+    if (flightChanged || (!failed && (phase || !stageVisible))) {
+      marker.dispatchEvent(new Event('clinic-backdrop-scroll'));
+    }
     // Let native scrolling and the browser's Back/Forward cache restore
     // reading positions in the clinic, including during mobile keyboard resize.
     if (entering && stageVisible && !phase && !clinicVisible && !awaitingClinic) {
@@ -127,7 +134,14 @@ export function initClinicBridge() {
   }
   slow.addEventListener('click', allowClinicEntry, { signal });
   fallback.addEventListener('click', allowClinicEntry, { signal });
-  continueLink.addEventListener('click', allowClinicEntry, { signal });
+  continueLink.addEventListener('click', event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    allowClinicEntry();
+    // Let the native fragment link play the same release as a swipe, with
+    // ordinary history and focus handling. Other chapter links keep their timing.
+    document.documentElement.setAttribute('data-follow-clinic', '');
+    requestAnimationFrame(() => document.documentElement.removeAttribute('data-follow-clinic'));
+  }, { signal });
   window.addEventListener('hashchange', () => {
     if (clinic.contains(hashTarget())) allowClinicEntry();
     schedule();

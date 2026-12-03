@@ -2,8 +2,8 @@ import { clinicContent } from './content.js';
 import { down, outward } from './icons.js';
 
 const links = [
-  ['o-simone', 'O Simone'], ['ambulancia', 'Ambulancia'], ['starostlivost', 'Starostlivosť'],
-  ['cennik', 'Cenník'], ['kontakt', 'Kontakt'],
+  ['o-simone', 'O Simone'], ['ambulancia', 'O ambulancii'], ['starostlivost', 'Starostlivosť'],
+  ['prva-navsteva', 'Prvá návšteva'], ['cennik', 'Cenník'], ['kontakt', 'Kontakt'],
 ];
 
 const entity = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -18,9 +18,13 @@ export function renderDoctorName(name) {
   return `<span class="sf-name-title">${html(title)}</span> ${html(givenAndFamilyName.join(' '))}`;
 }
 
-function photo(image, placeholder, className) {
-  if (!image?.src) return `<div class="sf-photo ${className}" aria-hidden="true">${placeholder}</div>`;
-  return `<div class="sf-photo ${className}"><img src="${html(image.src)}" alt="${html(image.alt)}" loading="lazy" decoding="async"></div>`;
+function visitTopic(id, headingId, heading, body) {
+  return `<section class="sf-topic" id="${id}" tabindex="-1" aria-labelledby="${headingId}">
+    <details class="sf-fold">
+      <summary><h3 id="${headingId}">${heading}</h3></summary>
+      <div class="sf-answer">${body}</div>
+    </details>
+  </section>`;
 }
 
 function dataRows(items, headingKey, valueKey) {
@@ -41,94 +45,68 @@ function renderContact(data) {
 
 export function renderClinic(data = clinicContent) {
   const practice = data.practiceName || 'O ambulancii';
+  const care = data.services.length ? dataRows(data.services, 'name', 'description') : paragraph(data.servicesNote);
+  const firstVisit = [
+    paragraph(data.firstVisit.text),
+    data.firstVisit.instructions.length ? list(data.firstVisit.instructions) : '',
+    data.acceptingPatients ? paragraph(data.acceptingPatients) : '',
+    data.insurers.length ? `<h4>Zdravotné poisťovne</h4>${list(data.insurers)}` : '',
+  ].join('');
+  const prices = data.prices.length ? dataRows(data.prices, 'name', 'price') : paragraph(data.pricesNote);
+  const questions = data.questions.map(q => `<div class="sf-question"><h4>${html(q.question)}</h4>${paragraph(q.answer)}</div>`).join('');
+
   return `<section id="ambulancia-web" aria-label="${html(data.designation)}">
-    <div class="clinic-backdrop" inert aria-hidden="true"></div>
-    <header class="sf-header">
-      <div class="sf-shell sf-header-inner">
-        <a class="sf-wordmark" href="#o-simone" aria-label="${html(data.name)} – O Simone">
-          <picture>
-            <source media="(max-width: 25rem)" srcset="./brand/molar-symbol.svg" width="64" height="64">
-            <source media="(max-width: 43rem)" srcset="./brand/molar-compact.svg" width="156" height="44">
-            <img src="./brand/molar-logo.svg" width="238" height="56" alt="" loading="lazy">
-          </picture>
-        </a>
-        <nav class="sf-nav-desktop" aria-label="Sekcie ambulancie">${navLinks()}</nav>
-        <div class="sf-header-actions">
-          <details class="sf-dropdown">
-            <summary>Menu <span class="sf-menu-icon" aria-hidden="true"></span></summary>
-            <nav aria-label="Sekcie ambulancie na mobile">${navLinks()}</nav>
-          </details>
-          <a class="sf-cta" href="#objednanie">Objednať sa</a>
-        </div>
-      </div>
-    </header>
-
     <section id="o-simone" tabindex="-1" class="sf-intro" aria-labelledby="sf-name">
-      <div class="sf-shell sf-split">
-        <div class="sf-bio">
-          <p class="sf-kicker">O Simone</p>
-          <h2 id="sf-name" class="sf-name">${renderDoctorName(data.name)}</h2>
-          <p class="sf-lead">${html(data.profile.introduction)}</p>
-          ${paragraph(data.profile.text)}
-          <a class="sf-text-link" href="#prva-navsteva">Informácie o prvej návšteve ${down}</a>
-        </div>
-        ${photo(data.profile.photo, '', 'sf-portrait')}
+      <div class="sf-intro-content">
+        <p class="sf-signature"><img src="./brand/molar-symbol.svg" width="32" height="32" alt="" loading="lazy">${html(data.designation)}</p>
+        <h2 id="sf-name" class="sf-name">${renderDoctorName(data.name)}</h2>
+        <p class="sf-lead">${html(data.profile.introduction)}</p>
+        ${data.profile.text ? paragraph(data.profile.text) : ''}
+        <header class="sf-header">
+          <div class="sf-header-actions">
+            <details class="sf-dropdown">
+              <summary>Obsah ${down}</summary>
+              <nav aria-label="Sekcie ambulancie">${navLinks()}</nav>
+            </details>
+            <a class="sf-cta" href="#objednanie">Objednať sa</a>
+          </div>
+        </header>
       </div>
     </section>
 
-    <section id="ambulancia" tabindex="-1" class="sf-practice" aria-labelledby="sf-practice-title">
-      <div class="sf-shell sf-split">
-        ${photo(data.practice.photo, '<span class="sf-room-arch"></span>', 'sf-room')}
-        <div>
-          <h2 class="sf-title" id="sf-practice-title">${html(practice)}</h2>
-          ${paragraph(data.practice.text)}
-          <a class="sf-text-link" href="#kontakt">Kontaktné informácie ${down}</a>
-        </div>
+    <section id="ambulancia" tabindex="-1" class="sf-practice sf-shell" aria-labelledby="sf-practice-title">
+      <div class="sf-section-copy">
+        <h2 class="sf-title" id="sf-practice-title">${html(practice)}</h2>
+        ${paragraph(data.practice.text)}
+      </div>
+      <div class="sf-topics">
+        ${visitTopic('starostlivost', 'sf-care-title', 'Starostlivosť', care)}
+        ${visitTopic('prva-navsteva', 'sf-first-visit-title', 'Prvá návšteva', firstVisit)}
+        ${visitTopic('cennik', 'sf-prices-title', 'Cenník', prices)}
+        ${questions ? visitTopic('otazky', 'sf-questions-title', 'Časté otázky', questions) : ''}
       </div>
     </section>
 
-    <div class="sf-shell sf-guide">
-      <section id="starostlivost" tabindex="-1" class="sf-detail" aria-labelledby="sf-care-title">
-        <h2 class="sf-title" id="sf-care-title">Starostlivosť</h2>
-        <div>${data.services.length ? dataRows(data.services, 'name', 'description') : paragraph(data.servicesNote)}</div>
-      </section>
-      <section id="prva-navsteva" tabindex="-1" class="sf-detail" aria-labelledby="sf-first-visit-title">
-        <h2 class="sf-title" id="sf-first-visit-title">Prvá návšteva</h2>
-        <div>${paragraph(data.firstVisit.text)}
-          ${data.firstVisit.instructions.length ? list(data.firstVisit.instructions) : ''}
-          ${data.acceptingPatients ? paragraph(data.acceptingPatients) : ''}
-          ${data.insurers.length ? `<h3>Zdravotné poisťovne</h3>${list(data.insurers)}` : ''}
-        </div>
-      </section>
-      <section id="cennik" tabindex="-1" class="sf-detail" aria-labelledby="sf-prices-title">
-        <h2 class="sf-title" id="sf-prices-title">Cenník</h2>
-        <div>${data.prices.length ? dataRows(data.prices, 'name', 'price') : paragraph(data.pricesNote)}</div>
-      </section>
-      ${data.questions.length ? `<section id="otazky" tabindex="-1" class="sf-detail" aria-labelledby="sf-questions-title">
-        <h2 class="sf-title" id="sf-questions-title">Časté otázky</h2>
-        <div class="sf-faq">${data.questions.map((q) => `<details><summary>${html(q.question)}</summary>${paragraph(q.answer)}</details>`).join('')}</div>
-      </section>` : ''}
-    </div>
-
-    <section id="objednanie" tabindex="-1" class="sf-booking" aria-labelledby="sf-booking-title">
-      <div class="sf-shell sf-booking-inner">
-        <div class="sf-booking-heading">
-          <h2 class="sf-title" id="sf-booking-title">Objednať sa</h2>
-          <p data-booking-notice>Ukážka objednávania. Termín sa neodošle a rezervácia nevznikne.</p>
-        </div>
-        <div data-booking-demo></div>
-        <noscript><p>Na prejdenie ukážky zapnite JavaScript.</p></noscript>
+    <section id="objednanie" tabindex="-1" class="sf-booking sf-shell" aria-labelledby="sf-booking-title">
+      <div class="sf-section-copy">
+        <h2 class="sf-title" id="sf-booking-title">Objednať sa</h2>
+        <p data-booking-notice>Ukážka objednávania. Termín sa neodošle a rezervácia nevznikne.</p>
       </div>
+      <div data-booking-demo></div>
+      <noscript><p>Na prejdenie ukážky zapnite JavaScript.</p></noscript>
     </section>
 
-    <footer id="kontakt" tabindex="-1" class="sf-contact" aria-labelledby="sf-contact-title">
-      <div class="sf-shell">
+    <footer id="kontakt" tabindex="-1" class="sf-contact sf-shell" aria-labelledby="sf-contact-title">
+      <div class="sf-contact-body">
         <h2 class="sf-title" id="sf-contact-title">Kontakt</h2>
         <div class="sf-contact-grid">
-          <div><h3>${html(data.practiceName || 'Kde nás nájdete')}</h3>${renderContact(data)}</div>
+          <div><h3>${html(data.practiceName || 'Kde ma nájdete')}</h3>${renderContact(data)}</div>
           <div><h3>Ordinačné hodiny</h3>${data.hours.length ? dataRows(data.hours, 'days', 'time') : paragraph(data.hoursNote)}</div>
         </div>
-        <div class="sf-colophon"><img src="./brand/molar-logo-light.svg" width="238" height="56" loading="lazy" alt="${html(data.name)}"><a href="./story-assets/credits.txt">3D modely · University of Dundee · CC BY 4.0 ${outward}</a></div>
+      </div>
+      <div class="sf-colophon">
+        <a class="sf-wordmark" href="#o-simone" aria-label="${html(data.name)} – O Simone"><img src="./brand/molar-logo.svg" width="238" height="56" loading="lazy" alt=""></a>
+        <a href="./story-assets/credits.txt">3D modely · University of Dundee · CC BY 4.0 ${outward}</a>
       </div>
     </footer>
   </section>`;

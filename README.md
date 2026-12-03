@@ -8,9 +8,9 @@ Medzi šiestimi kapitolami sa pohybujete zvislým posunom alebo výberom názvu 
 
 ## Web ambulancie
 
-Hlavná stránka po šiestej kapitole pokračuje od záverečného úsmevu k predstaveniu MUDr. Simony Fabian. Posun funguje aj opačne. Samostatný vstup `/experience/` obsahuje pôvodnú 3D prezentáciu. Informácie o ambulancii dostane prehliadač už v HTML. Pri výpadku 3D sa k nim dá prejsť aj bez načítania modelov.
+Pri posune za šiestu kapitolu sa zuby záverečného úsmevu rozostúpia okolo predstavenia MUDr. Simony Fabian. Pri posune späť sa vrátia do oblúka. Samostatný vstup `/experience/` obsahuje pôvodnú 3D prezentáciu. Informácie o ambulancii dostane prehliadač už v HTML a pri výpadku 3D sú dostupné cez odkaz v príbehu.
 
-Údaje upravte v [src/clinic/content.js](src/clinic/content.js). Pred ostrým spustením doplňte schválený profil, portrét s alternatívnym popisom, názov, mesto a fotografiu priestorov. Potrebné sú aj potvrdené služby a ceny, pokyny k prvej návšteve, informácie o prijímaní pacientov a poisťovniach, adresa, kontakty a ordinačné hodiny. Lokálne fotografie patria napríklad do `public/clinic-media/`, v konfigurácii sa uvádzajú ako `./clinic-media/portret.webp`. Prázdne kontakty nevytvoria tlačidlo ani odkaz na mapu.
+Údaje upravte v [src/clinic/content.js](src/clinic/content.js). Pred ostrým spustením doplňte schválený profil, názov a mesto, služby a ceny, pokyny k prvej návšteve, informácie o prijímaní pacientov a poisťovniach, adresu, kontakty a ordinačné hodiny.
 
 Značka vychádza z modelu dolnej ľavej stoličky 36. [Vektorové logá, favicon a transparentný render](public/brand/) dopĺňa [stručný návod k použitiu značky](docs/CLINIC_BRAND.md).
 

@@ -6,12 +6,10 @@ export const clinicContent = {
   city: '',
   profile: {
     introduction: 'Som rada, že ste tu.',
-    text: 'Postupne vám tu predstavím svoju zubnú ambulanciu. Nájdete tu aj praktické informácie pred prvou návštevou.',
-    photo: null, // { src: './clinic-media/portret.webp', alt: '…' }
+    text: '',
   },
   practice: {
-    text: 'Fotografie ambulancie aj informácie o tom, kde ma nájdete, pripravujem.',
-    photo: null,
+    text: 'Pripravujem pre vás podrobnosti o starostlivosti, cenách aj o tom, ako bude prebiehať prvá návšteva.',
   },
   services: [], // [{ name, description }]
   servicesNote: 'Prehľad starostlivosti pripravujeme.',
@@ -28,7 +26,7 @@ export const clinicContent = {
   acceptingPatients: '',
   insurers: [],
   contact: { address: '', phone: '', email: '', mapUrl: '' },
-  contactNote: 'Adresu a kontakty zverejníme po ich potvrdení.',
+  contactNote: 'Adresu a kontakt zverejním po ich potvrdení.',
   hours: [], // [{ days, time }]
   hoursNote: 'Ordinačné hodiny pripravujeme.',
   booking: { mode: 'demo', provider: null },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { enterStory, nativeJump, projectedFootprints } from './browser-camera-probes.mjs';
+import { enterStory, nativeJump } from './browser-camera-probes.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
 const base = new URL(process.env.DENTAL_STORY_TEST_URL || 'http://127.0.0.1:4173/');
@@ -33,38 +33,39 @@ async function handoff(viewport, reducedMotion) {
     const bounds = await page.evaluate(track);
     assert.ok(Math.abs(bounds.height * bounds.screens - bounds.travel) < 2, 'Only the six authored chapters contribute to 3D progress');
     const clinic = page.locator('#ambulancia-web');
-    const name = page.locator('#clinic-handoff h2');
+    const name = clinic.locator('#sf-name');
     const isInert = el => Boolean(el.closest('[inert]'));
     assert.ok(await clinic.evaluate(isInert), 'Clinic controls are outside the focus order during the story');
-    assert.equal(await name.textContent(), 'MUDr. Simona Fabian');
+    assert.equal(await name.innerText().then(text => text.replace(/\s+/g,' ').trim()), 'MUDr. Simona Fabian');
+    assert.equal(await page.locator('#clinic-story #sf-name, #clinic-handoff h2, .sf-portrait, .sf-room').count(), 0);
     const oldCanvas = await page.locator('#journey-canvas').elementHandle();
     const tail = await page.locator('#clinic-handoff-track').evaluate(el => el.offsetHeight);
     assert.ok(tail > 0);
-    await page.evaluate(y => scrollTo(0, y), bounds.base + bounds.travel + tail * .8);
+    await page.evaluate(y => scrollTo({top:y,behavior:'instant'}), bounds.base + bounds.travel + tail * .8);
     await page.waitForFunction(() => {
-      const el = document.querySelector('#clinic-handoff');
-      return Number(getComputedStyle(el).opacity) > .3;
+      const release = document.querySelector('#dental-journey').clinicFlight?.release;
+      return release > .1 && release < 1;
     });
-    const projection = await projectedFootprints(page);
-    const overlaps = await page.evaluate(({geometry, canvas}) => {
-      const rect = document.getElementById('journey-canvas').getBoundingClientRect();
-      const left = rect.left + geometry.left * rect.width / canvas.width;
-      const right = rect.left + geometry.right * rect.width / canvas.width;
-      const top = rect.top + geometry.top * rect.height / canvas.height;
-      const bottom = rect.top + geometry.bottom * rect.height / canvas.height;
-      const words = document.createTreeWalker(document.getElementById('clinic-handoff'), NodeFilter.SHOW_TEXT);
-      while (words.nextNode()) {
-        const range = document.createRange();
-        range.selectNodeContents(words.currentNode);
-        for (const line of range.getClientRects()) {
-          if (line.width && line.left < right && line.right > left && line.top < bottom && line.bottom > top) return true;
-        }
-      }
-      return false;
-    }, projection);
-    assert.equal(overlaps, false, 'The name and designation stay clear of the projected crowns');
-    await clinic.evaluate(el => el.scrollIntoView({block:'start'}));
+    await nativeJump(page,1);
+    await page.evaluate(() => {
+      const marker = document.getElementById('dental-journey');
+      window.linkRelease = [];
+      marker.addEventListener('clinic-backdrop-scroll', () => window.linkRelease.push(marker.clinicFlight.release));
+    });
+    await page.getByRole('link',{name:'K Simone'}).click();
+    await page.waitForURL(/#ambulancia-web$/);
+    await page.waitForFunction(() => Math.abs(document.getElementById('ambulancia-web').getBoundingClientRect().top) < 3);
+    if (!safari && reducedMotion==='no-preference') {
+      assert.ok(await page.evaluate(() => window.linkRelease.some(r => r>.01 && r<.99)),
+        'The explicit K Simone action traverses the release instead of skipping it');
+    }
     await page.waitForFunction(() => !document.querySelector('#ambulancia-web').inert);
+    const nameReadable = await name.evaluate(el => {
+      const rect=el.getBoundingClientRect();
+      const hit=document.elementFromPoint(rect.left+rect.width/2, rect.top+rect.height/2);
+      return rect.width>0 && rect.top>=-1 && rect.bottom<innerHeight && getComputedStyle(el).visibility==='visible' && (el.contains(hit)||hit?.contains(el));
+    });
+    assert.ok(nameReadable, 'The actual personal introduction is in view and unobscured as the smile opens');
     await page.locator('#objednanie').evaluate(el => el.scrollIntoView({block:'start'}));
     await page.waitForTimeout(300);
     const count = () => page.locator('#journey-canvas').getAttribute('data-frame-count');

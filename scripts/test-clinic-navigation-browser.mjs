@@ -24,13 +24,16 @@ async function check(width) {
   try {
     await page.goto(url.href);
     await active('o-simone');
-    await header.locator('.sf-wordmark img').evaluate(image => image.decode());
-    const headerImage = await header.locator('img').evaluate(image => image.currentSrc.split('/').pop());
-    const variant = width <= 400 ? 'symbol' : width <= 688 ? 'compact' : 'logo';
-    assert.equal(headerImage, `molar-${variant}.svg`);
-    const brand = await header.locator('.sf-wordmark').boundingBox();
+    const brand = page.locator('#o-simone .sf-signature img');
+    await brand.evaluate(image => image.decode());
+    assert.equal(await brand.evaluate(image => image.currentSrc.split('/').pop()), 'molar-symbol.svg');
+    assert.ok(await header.evaluate(el => el.closest('#o-simone') && !['fixed','sticky'].includes(getComputedStyle(el).position)),
+      'Navigation belongs to the introduction without a second viewport header');
+    const contents = await menu.boundingBox();
     const cta = await header.locator('.sf-cta').boundingBox();
-    assert.ok(brand.x + brand.width < cta.x && Math.abs(brand.y - cta.y) < 12, 'Brand and actions fit on the same row');
+    assert.ok(contents.width >= 44 && contents.height >= 44 && cta.width >= 44 && cta.height >= 44);
+    assert.ok(contents.x+contents.width <= cta.x+1 || cta.x+cta.width <= contents.x+1 ||
+      contents.y+contents.height <= cta.y+1 || cta.y+cta.height <= contents.y+1, 'Controls never overlap');
     if (await menu.isVisible()) {
       await menu.focus();
       await page.keyboard.press('Enter');
@@ -40,6 +43,7 @@ async function check(width) {
     }
     await clickSection('Cenník');
     await active('cennik');
+    assert.ok(await page.locator('#cennik details').evaluate(el=>el.open), 'A direct menu action opens the requested information');
     const startingHistory = await page.evaluate(() => history.length);
     await page.locator('#starostlivost').evaluate(el => el.scrollIntoView({block: 'start'}));
     await active('starostlivost');
@@ -68,7 +72,7 @@ async function check(width) {
       await session.detach();
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-    console.log(`${width}px – ${variant}, manual scroll, hash, back/forward and active navigation passed.`);
+    console.log(`${width}px – inline clinic navigation, disclosures, native anchors, history and active section passed.`);
   } finally { await page.close(); }
 }
 

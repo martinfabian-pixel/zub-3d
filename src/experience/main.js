@@ -800,11 +800,15 @@ export function createExperience(configuration=experienceConfig) {
   function render(now) {
     frame=0;
     if(disposed||document.hidden||!ready){lastFrame=0;return;}
-    if(offscreen()){
-      lastFrame=0;
-      if(backdropAvailable())backdrop.draw(renderer,arch);
+    const flight=section.clinicFlight;
+    const inClinic=flight?.release>0&&crownsReady&&backdropAvailable();
+    if(inClinic&&backdrop.active&&dentalState.sceneProgress>=STORY_TIMING.finalHold[0]){
+      if(backdrop.draw(renderer,scene,rig.camera,arch,flight,now))requestRender();
+      lastFrame=0;progressFrame=0;
       return;
     }
+    if(!inClinic&&backdrop?.active)backdrop.restore();
+    if(!inClinic&&offscreen()){lastFrame=0;return;}
     if(manual){renderManual(now);return;}
     if(!openingComplete){
       if(playOpening&&!reducedMotion&&(!openingSkipped||!crownsReady)){
@@ -860,11 +864,11 @@ export function createExperience(configuration=experienceConfig) {
     const atlasReturned=fullArchFocus.returning&&!fullArchFocus.moving;
     // Complete the visible return to the atlas before a newer scroll target
     // can take the camera to the teaching tooth or a later chapter.
-    const target=focusOrigin?.progress??storyProgress;
+    const target=inClinic?1:focusOrigin?.progress??storyProgress;
     let following=false;
     if(!exploring) {
       const dt=progressFrame?Math.min(50,Math.max(0,now-progressFrame)):16.67;
-      renderProgress=reducedMotion?target:renderProgress+(target-renderProgress)*(1-Math.exp(-dt/85));
+      renderProgress=reducedMotion||inClinic?target:renderProgress+(target-renderProgress)*(1-Math.exp(-dt/85));
       if(Math.abs(target-renderProgress)<.00002)renderProgress=target;
       following=renderProgress!==target;
       applyState(renderProgress,true);
@@ -956,7 +960,9 @@ export function createExperience(configuration=experienceConfig) {
     if(smileBacking&&brushingRun?.demo?.jawOpening>.01)smileBacking.visible=false;
     if(lastFrame&&(interaction||changing||scrolling||fullArchFocus.moving))adaptive.recordFrame(now-lastFrame);
     lastFrame=now;
-    if(!drawScene())return;
+    if(inClinic){
+      if(backdrop.draw(renderer,scene,rig.camera,arch,flight,now))requestRender();
+    }else if(!drawScene())return;
     if(atlasReturned&&fullAnatomyWeight===0)finishAtlasFocus();
     // The first numbered frame is the seated smile, or a restored chapter.
     if(crownsReady&&startupHandoff.active){
@@ -1047,7 +1053,7 @@ export function createExperience(configuration=experienceConfig) {
   },{signal});
   if(backdrop)section.addEventListener('clinic-backdrop-scroll',requestRender,{signal});
   if(clinicShell)section.addEventListener('clinic-boundary',()=>{
-    if(!offscreen()||!backdropAvailable())backdrop?.restore();
+    if(!section.clinicFlight?.release||!backdropAvailable())backdrop?.restore();
     if(clinicEntry()&&!openingComplete){
       openingSkipped=true;pendingClinicView=null;
       startupHandoff.finish();
