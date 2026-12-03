@@ -81,6 +81,7 @@ export function initClinicBridge() {
       lastPhase = phase; lastVisible = stageVisible;
       marker.dispatchEvent(new CustomEvent('clinic-boundary'));
     }
+    if (!stageVisible && !failed) marker.dispatchEvent(new Event('clinic-backdrop-scroll'));
     // Let native scrolling and the browser's Back/Forward cache restore
     // reading positions in the clinic, including during mobile keyboard resize.
     if (entering && stageVisible && !phase && !clinicVisible && !awaitingClinic) {
@@ -135,7 +136,7 @@ export function initClinicBridge() {
   window.addEventListener('resize', schedule, { signal });
   window.addEventListener('pageshow', schedule, { signal });
   const observer = new ResizeObserver(schedule);
-  observer.observe(stage); observer.observe(track);
+  observer.observe(stage); observer.observe(track); observer.observe(clinic);
   function dispose() {
     listeners.abort(); observer.disconnect(); loading.disconnect();
     clearTimeout(slowTimer); cancelAnimationFrame(frame);

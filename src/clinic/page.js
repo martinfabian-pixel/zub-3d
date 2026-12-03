@@ -42,6 +42,7 @@ function renderContact(data) {
 export function renderClinic(data = clinicContent) {
   const practice = data.practiceName || 'O ambulancii';
   return `<section id="ambulancia-web" aria-label="${html(data.designation)}">
+    <div class="clinic-backdrop" inert aria-hidden="true"></div>
     <header class="sf-header">
       <div class="sf-shell sf-header-inner">
         <a class="sf-wordmark" href="#o-simone" aria-label="${html(data.name)} – O Simone">

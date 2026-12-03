@@ -37,6 +37,7 @@ import { prewarmSmileMaterials } from './smile-prewarm.js';
 import { createManualCleaning, sampleManualResultBrush } from './manual-cleaning.js';
 import { createManualCleaningUI } from './manual-cleaning-ui.js';
 import { createCleaningWindow } from './cleaning-window.js';
+import { createClinicBackdrop } from '../clinic/backdrop.js';
 import { chooseQuality, createAdaptiveQuality } from '../prototype/quality.js';
 import './stage.css';
 
@@ -54,6 +55,10 @@ export function createExperience(configuration=experienceConfig) {
   const explore=document.querySelector('#journey-explore');
   const retry=document.querySelector('#journey-retry');
   const listeners=new AbortController(), signal=listeners.signal;
+  const viewport=canvas.parentElement;
+  const backdropHost=clinicShell&&document.querySelector('.clinic-backdrop');
+  const backdrop=backdropHost?createClinicBackdrop(backdropHost,canvas,requestRender,signal):null;
+  const backdropAvailable=()=>backdrop?.enabled()&&!contextLost&&!clinicShell.hasAttribute('data-unavailable');
   const profile=chooseQuality(config);
   const query=new URLSearchParams(location.search), qa=query.has('qa'), clay=query.get('material')==='clay';
   const clinicView=readClinicView(query);
@@ -314,7 +319,9 @@ export function createExperience(configuration=experienceConfig) {
     requestRender();
   }
 
-  function requestRender() {if(!disposed&&ready&&!document.hidden&&!offscreen()&&!frame)frame=requestAnimationFrame(render);}
+  function requestRender() {
+    if(!disposed&&ready&&!document.hidden&&!frame&&(!offscreen()||backdropAvailable()))frame=requestAnimationFrame(render);
+  }
   function skipOpening(){
     openingSkipped=true;
     requestRender();
@@ -436,6 +443,7 @@ export function createExperience(configuration=experienceConfig) {
     if(clinicShell)section.dispatchEvent(new CustomEvent('clinic-fallback',{detail:{recoverable:upcoming}}));
     if(!upcoming){
       ready=false;canvas.dataset.ready='false';
+      backdrop?.restore();
       if(!crownsReady)canvas.style.visibility='hidden';
       startupHandoff.finish();
       releaseOpeningWork?.();
@@ -791,7 +799,12 @@ export function createExperience(configuration=experienceConfig) {
   }
   function render(now) {
     frame=0;
-    if(disposed||document.hidden||offscreen()||!ready){lastFrame=0;return;}
+    if(disposed||document.hidden||!ready){lastFrame=0;return;}
+    if(offscreen()){
+      lastFrame=0;
+      if(backdropAvailable())backdrop.draw(renderer,arch);
+      return;
+    }
     if(manual){renderManual(now);return;}
     if(!openingComplete){
       if(playOpening&&!reducedMotion&&(!openingSkipped||!crownsReady)){
@@ -960,7 +973,7 @@ export function createExperience(configuration=experienceConfig) {
   }
   function resize() {
     if(disposed||!renderer)return;
-    const width=canvas.clientWidth,height=canvas.clientHeight;
+    const width=viewport.clientWidth,height=viewport.clientHeight;
     if(!width||!height)return;
     const changed=width!==logicalWidth||height!==logicalHeight;
     if(!changed&&fittedRig===rig)return;
@@ -981,6 +994,7 @@ export function createExperience(configuration=experienceConfig) {
   function dispose() {
     if(disposed)return;
     disposed=true;ready=false;listeners.abort();
+    backdrop?.dispose();
     startupHandoff.finish();
     if(frame)cancelAnimationFrame(frame);frame=0;clearTimeout(settleTimer);
     releaseRendererLuts(renderer,scene);
@@ -1031,7 +1045,9 @@ export function createExperience(configuration=experienceConfig) {
     if(!event.defaultPrevented&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key)&&
       !event.target.closest?.('button, select, input, textarea'))cancelNavigation();
   },{signal});
+  if(backdrop)section.addEventListener('clinic-backdrop-scroll',requestRender,{signal});
   if(clinicShell)section.addEventListener('clinic-boundary',()=>{
+    if(!offscreen()||!backdropAvailable())backdrop?.restore();
     if(clinicEntry()&&!openingComplete){
       openingSkipped=true;pendingClinicView=null;
       startupHandoff.finish();
@@ -1048,6 +1064,7 @@ export function createExperience(configuration=experienceConfig) {
       frame=0;lastFrame=0;progressFrame=0;adaptive?.endInteraction();
       if(focusOrigin){focusLeavesStory=true;finishAtlasFocus();}
       renderProgress=storyProgress;
+      requestRender();
     }else {
       scroll?.refresh();
       requestRender();
@@ -1059,6 +1076,7 @@ export function createExperience(configuration=experienceConfig) {
     else {scroll?.refresh();requestRender();}
   },{signal});
   canvas.addEventListener('webglcontextlost',(e)=>{
+    backdrop?.restore();
     e.preventDefault();contextLost=true;if(frame)cancelAnimationFrame(frame);frame=0;controls&&(controls.enabled=false);
     showError('3D zobrazenie sa prerušilo. Obnovte ho tlačidlom nižšie.',new Error('WebGL context lost'));
   },{signal});
@@ -1231,7 +1249,7 @@ export function createExperience(configuration=experienceConfig) {
     try {
       ({renderer,scene}=createScene(canvas,config,profile));
       renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{shaderError=true;console.error('Dental shader:',gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment));};
-      observer=new ResizeObserver(resize);observer.observe(canvas);resize();
+      observer=new ResizeObserver(resize);observer.observe(viewport);resize();
       const siteRequest=requestCleaningSite();
       const results=await Promise.allSettled([
         loadManifest(config,signal),
