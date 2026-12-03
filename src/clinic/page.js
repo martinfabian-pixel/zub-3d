@@ -37,7 +37,7 @@ function renderContact(data) {
     email && `<a href="mailto:${html(email)}">${html(email)}</a>`,
     location && /^https?:\/\//i.test(mapUrl) && `<a href="${html(mapUrl)}">Zobraziť na mape ${arrow}</a>`,
   ].filter(Boolean);
-  return contactLines.length ? `<address>${contactLines.join('')}</address>` : paragraph('Adresu a kontaktné údaje zverejníme po ich potvrdení.');
+  return contactLines.length ? `<address>${contactLines.join('')}</address>` : paragraph(data.contactNote);
 }
 
 export function renderClinic(data = clinicContent) {
@@ -46,7 +46,9 @@ export function renderClinic(data = clinicContent) {
   return `<section id="ambulancia-web" aria-label="${html(data.designation)}">
     <header class="sf-header">
       <div class="sf-shell sf-header-inner">
-        <a class="sf-wordmark" href="#o-simone" aria-label="${html(data.name)} — o Simone">${monogram}<span>${html(data.name)}</span></a>
+        <a class="sf-wordmark" href="#o-simone" aria-label="${html(data.name)} – O Simone">
+          <picture><source media="(max-width: 23rem)" srcset="./brand/sf-symbol.svg"><img src="./brand/sf-logo.svg" width="210" height="44" alt=""></picture>
+        </a>
         <nav class="sf-nav-desktop" aria-label="Sekcie ambulancie">${navLinks()}</nav>
         <div class="sf-header-actions">
           <details class="sf-dropdown">
@@ -85,7 +87,7 @@ export function renderClinic(data = clinicContent) {
     <div class="sf-shell sf-guide">
       <section id="starostlivost" tabindex="-1" class="sf-detail" aria-labelledby="sf-care-title">
         <h2 class="sf-title" id="sf-care-title">Starostlivosť</h2>
-        <div>${data.services.length ? dataRows(data.services, 'name', 'description') : paragraph('Prehľad poskytovanej starostlivosti pripravujeme.')}</div>
+        <div>${data.services.length ? dataRows(data.services, 'name', 'description') : paragraph(data.servicesNote)}</div>
       </section>
       <section id="prva-navsteva" tabindex="-1" class="sf-detail" aria-labelledby="sf-first-visit-title">
         <h2 class="sf-title" id="sf-first-visit-title">Prvá návšteva</h2>
@@ -97,7 +99,7 @@ export function renderClinic(data = clinicContent) {
       </section>
       <section id="cennik" tabindex="-1" class="sf-detail" aria-labelledby="sf-prices-title">
         <h2 class="sf-title" id="sf-prices-title">Cenník</h2>
-        <div>${data.prices.length ? dataRows(data.prices, 'name', 'price') : paragraph('Cenník zverejníme po potvrdení služieb a cien.')}</div>
+        <div>${data.prices.length ? dataRows(data.prices, 'name', 'price') : paragraph(data.pricesNote)}</div>
       </section>
       ${data.questions.length ? `<section id="otazky" tabindex="-1" class="sf-detail" aria-labelledby="sf-questions-title">
         <h2 class="sf-title" id="sf-questions-title">Časté otázky</h2>
@@ -120,10 +122,10 @@ export function renderClinic(data = clinicContent) {
       <div class="sf-shell">
         <h2 class="sf-title" id="sf-contact-title">Kontakt</h2>
         <div class="sf-contact-grid">
-          <div><h3>${html(data.practiceName || data.name)}</h3>${renderContact(data)}</div>
-          <div><h3>Ordinačné hodiny</h3>${data.hours.length ? dataRows(data.hours, 'days', 'time') : paragraph('Ordinačné hodiny pripravujeme.')}</div>
+          <div><h3>${html(data.practiceName || 'Kde nás nájdete')}</h3>${renderContact(data)}</div>
+          <div><h3>Ordinačné hodiny</h3>${data.hours.length ? dataRows(data.hours, 'days', 'time') : paragraph(data.hoursNote)}</div>
         </div>
-        <div class="sf-colophon"><span>${monogram}${html(data.designation)}</span><a href="./story-assets/credits.txt">3D modely · University of Dundee · CC BY 4.0 ${arrow}</a></div>
+        <div class="sf-colophon"><img src="./brand/sf-logo-light.svg" width="210" height="44" alt="${html(data.name)}"><a href="./story-assets/credits.txt">3D modely · University of Dundee · CC BY 4.0 ${arrow}</a></div>
       </div>
     </footer>
   </section>`;

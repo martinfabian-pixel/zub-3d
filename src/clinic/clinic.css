@@ -53,21 +53,15 @@
 }
 .sf-header-inner { gap: clamp(.8rem, 2vw, 1.8rem); min-height: 4.5rem; }
 .sf-header a, .sf-dropdown summary { text-decoration: none; }
-.sf-wordmark {
-  gap: .75rem;
-  min-height: 44px;
-  color: var(--clinic-ink);
-  font-weight: 650;
-  line-height: 1.2;
-  letter-spacing: -.03em;
-}
+.sf-wordmark { min-height: 44px; min-width: 44px; }
+.sf-wordmark picture, .sf-wordmark img, .sf-colophon img { display: block; }
+.sf-wordmark img { width: clamp(9rem, 19vw, 13.125rem); height: auto; }
 .sf-initials {
   display: inline-block;
   font: italic 2.25rem/.95 Georgia, "Times New Roman", serif;
   letter-spacing: -.15em;
   padding-inline-end: .12em;
 }
-.sf-wordmark > span:last-child { max-width: 9.5em; }
 .sf-header-actions { gap: .5rem; justify-content: flex-end; flex-wrap: wrap; max-width: 100%; }
 .sf-nav-desktop { gap: clamp(.65rem, 1.8vw, 1.75rem); margin-inline-start: auto; }
 .sf-nav-desktop a, .sf-dropdown nav a {
@@ -197,9 +191,10 @@
 .sf-portrait:not(:has(img))::before { width: 110%; height: 180%; top: -25%; left: -42%; }
 .sf-portrait:not(:has(img))::after { width: 92%; height: 153%; top: -10%; left: 21%; }
 .sf-portrait .sf-initials {
-  font-size: clamp(7rem, 13vw, 13.5rem);
-  color: #365f69;
-  text-shadow: 0 1px 0 #f6fdf9;
+  place-self: end start;
+  margin: 0 0 8% 10%;
+  font-size: clamp(2.2rem, 4vw, 3.4rem);
+  color: #506f7c;
 }
 .sf-practice { padding-block: var(--sf-space); border-block: 1px solid var(--clinic-line); }
 .sf-practice .sf-split { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); }
@@ -224,17 +219,17 @@
   border: 1px solid var(--scene-bg);
 }
 .sf-room-arch::after { inset: 20% 24% 0; }
-.sf-guide { padding-block: calc(var(--sf-space) * .55); }
+.sf-guide { padding-block: calc(var(--sf-space) * .4); }
 .sf-detail {
   display: grid;
   grid-template-columns: minmax(0, .76fr) minmax(0, 1fr);
   gap: clamp(1.5rem, 6vw, 6rem);
   align-items: start;
-  padding-block: clamp(1.9rem, 4vw, 3.8rem);
+  padding-block: clamp(1.15rem, 2.4vw, 2.15rem);
 }
 .sf-detail + .sf-detail { border-top: 1px solid var(--clinic-line); }
 .sf-detail > div { color: var(--clinic-muted); }
-.sf-detail .sf-title { font-size: clamp(1.9rem, 3.45vw, 3.45rem); }
+.sf-detail .sf-title { font-size: clamp(1.7rem, 2.65vw, 2.65rem); }
 .sf-detail ul { margin-top: .65rem; padding-left: 1.2rem; }
 .sf-detail h3 { margin-top: 1rem; color: var(--clinic-ink); font-size: 1.05rem; }
 .sf-data div { display: flex; flex-wrap: wrap; column-gap: 1.5rem; justify-content: space-between; padding-block: .42rem; }
@@ -258,8 +253,22 @@
 .sf-faq p { padding-bottom: .85rem; max-width: 53ch; }
 .sf-booking { padding-block: var(--sf-space); border-top: 1px solid var(--clinic-line); }
 .sf-booking-inner { display: grid; grid-template-columns: minmax(0, .76fr) minmax(0, 1fr); align-items: start; gap: clamp(1.75rem, 6vw, 6rem); }
-.sf-booking-heading p { max-width: 32ch; margin-top: 1rem; color: var(--clinic-muted); }
-.sf-contact { border-top: 1px solid var(--clinic-line); padding-block: var(--sf-space) max(1.25rem, env(safe-area-inset-bottom)); }
+.sf-booking-heading p {
+  max-width: 34ch;
+  margin-top: 1.15rem;
+  padding-inline-start: .9rem;
+  border-inline-start: 3px solid var(--clinic-accent);
+  color: var(--clinic-ink);
+  font-weight: 550;
+}
+.sf-contact {
+  --clinic-line: #53747c;
+  --clinic-muted: #d3e6ec;
+  color: #f3fbfd;
+  background: #193d47;
+  padding-block: calc(var(--sf-space) * .8) max(1.5rem, env(safe-area-inset-bottom));
+}
+#ambulancia-web .sf-contact a:focus-visible { outline-color: #b6e5f3; }
 .sf-contact .sf-title { margin-bottom: 2.2rem; }
 .sf-contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.2rem var(--sf-gutter); border-top: 1px solid var(--clinic-line); padding-top: 1.6rem; }
 .sf-contact h3 { font-size: 1.08rem; font-weight: 600; line-height: 1.4; margin-bottom: .5rem; }
@@ -274,14 +283,13 @@
   flex-wrap: wrap;
   gap: .5rem 1.5rem;
   border-top: 1px solid var(--clinic-line);
-  margin-top: var(--sf-space);
+  margin-top: calc(var(--sf-space) * .7);
   padding-top: 1.25rem;
   color: var(--clinic-muted);
   font-size: .85rem;
 }
-.sf-colophon > span, .sf-colophon a { display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; }
-.sf-colophon .sf-initials { font-size: 1.7rem; }
-.sf-colophon a { flex-wrap: wrap; }
+.sf-colophon img { width: min(13.125rem, 100%); height: auto; }
+.sf-colophon a { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 44px; }
 @media (max-width: 64rem) {
   .sf-nav-desktop { display: none; }
   .sf-header-actions { margin-inline-start: auto; }
@@ -291,15 +299,20 @@
   .sf-split, .sf-practice .sf-split, .sf-booking-inner, .sf-detail, .sf-contact-grid { grid-template-columns: minmax(0, 1fr); }
   .sf-split { gap: 2rem; }
   .sf-portrait { width: min(100%, 26rem); justify-self: center; aspect-ratio: 1.38; border-radius: 46% 46% .5rem .5rem; }
-  .sf-portrait .sf-initials { font-size: clamp(6.75rem, 29vw, 11rem); }
   .sf-room { order: 2; }
-  .sf-detail { gap: .65rem; }
+  .sf-detail { gap: .4rem; }
   .sf-header-inner { min-height: 3.75rem; }
   .sf-text-link { margin-top: .8rem; }
   .sf-cta { padding-inline: .9rem; }
 }
 @media (max-width: 31rem) {
-  .sf-wordmark > span:last-child { display: none; }
-  .sf-header-inner { gap: .45rem; flex-wrap: wrap; }
+  .sf-header-inner { width: calc(100% - 1.5rem); gap: .45rem; flex-wrap: wrap; }
   .sf-header-actions { gap: .35rem; }
+  .sf-cta .sf-arrow { display: none; }
+}
+@media (max-width: 24rem) {
+  .sf-wordmark img { width: 8rem; }
+}
+@media (max-width: 23rem) {
+  .sf-wordmark img { width: 2.25rem; height: 2.25rem; }
 }

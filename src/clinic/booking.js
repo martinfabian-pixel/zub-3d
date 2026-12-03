@@ -1,4 +1,5 @@
 import { getDemoOptions } from './demo-provider.js';
+import { createBookingCalendar, formatVisitDate } from './booking-calendar.js';
 import './booking.css';
 
 const steps = ['Návšteva', 'Termín', 'Kontakt', 'Prehľad'];
@@ -43,13 +44,13 @@ export function initBooking(root, config) {
         </section>
         <section class="booking-step" hidden>
           <h3 tabindex="-1">Deň a čas</h3>
-          <p>Dni a časy sú ilustračné.</p>
+          <p>Bodka označuje deň s ilustračnými časmi.</p>
           <fieldset>
-            <legend>Deň návštevy</legend>
-            <div class="booking-options booking-slots" data-days></div>
+            <legend class="booking-sr">Deň návštevy</legend>
+            <div class="booking-calendar" data-calendar></div>
           </fieldset>
           <fieldset data-time-group hidden>
-            <legend>Čas návštevy</legend>
+            <legend data-time-heading></legend>
             <div class="booking-options booking-slots" data-times></div>
           </fieldset>
         </section>
@@ -99,10 +100,16 @@ export function initBooking(root, config) {
     let invalidField = null;
     const selected = (group) => find(`input[name="${group}"]:checked`)?.value;
     const chosenVisit = () => options.visitTypes.find(item => item.id === selected('booking-visit'));
-    const chosenDay = () => options.days.find(item => item.id === selected('booking-day'));
-
     radioOptions(find('[data-visits]'), 'booking-visit', options.visitTypes);
-    radioOptions(find('[data-days]'), 'booking-day', options.days);
+    const calendar = createBookingCalendar(find('[data-calendar]'), {
+      timesForDate: options.timesForDate,
+      onSelect(key, times) {
+        clearError();
+        find('[data-time-heading]').textContent = key ? `Čas · ${formatVisitDate(key)}` : '';
+        radioOptions(find('[data-times]'), 'booking-time', times.map(time => ({ id: time, label: time })));
+        find('[data-time-group]').hidden = !key;
+      },
+    });
 
     function clearError() {
       error.textContent = '';
@@ -130,17 +137,13 @@ export function initBooking(root, config) {
         item.classList.toggle('is-complete', i < index);
       });
       back.hidden = index === 0;
+      if (index === 1) calendar.refresh();
       next.textContent = index === 3 ? 'Dokončiť ukážku' : 'Pokračovať';
       if (focus) panels[index].querySelector('h3').focus();
     }
 
     form.addEventListener('change', (event) => {
       if (invalidField?.name && event.target.name === invalidField.name) clearError();
-      if (event.target.name !== 'booking-day') return;
-      clearError();
-      const slots = chosenDay().times.map(time => ({ id: time, label: time }));
-      radioOptions(find('[data-times]'), 'booking-time', slots);
-      find('[data-time-group]').hidden = false;
     });
     form.addEventListener('input', (event) => {
       if (event.target === invalidField) clearError();
@@ -151,8 +154,10 @@ export function initBooking(root, config) {
       if (active === 0 && !chosenVisit()) {
         return report(find('[data-visits] input'), 'Vyberte typ návštevy.');
       }
-      if (active === 1 && !chosenDay()) {
-        return report(find('[data-days] input'), 'Vyberte ilustračný deň návštevy.');
+      if (active >= 1) calendar.refresh();
+      if (active >= 1 && !calendar.value) {
+        if (active > 1) showStep(1);
+        return report(calendar.focusTarget(), 'Vyberte ilustračný deň návštevy.');
       }
       if (active === 1 && !selected('booking-time')) {
         return report(find('[data-times] input'), 'Vyberte ilustračný čas návštevy.');
@@ -161,7 +166,7 @@ export function initBooking(root, config) {
         if (!nameInput.value.trim()) return report(nameInput, 'Doplňte meno a priezvisko.');
         if (!emailInput.validity.valid) return report(emailInput, 'Zadajte e-mail v tvare meno@priklad.sk.');
         find('[data-review="visit"]').textContent = chosenVisit().label;
-        find('[data-review="slot"]').textContent = `${chosenDay().label} o ${selected('booking-time')}`;
+        find('[data-review="slot"]').textContent = `${formatVisitDate(calendar.value)} o ${selected('booking-time')}`;
         find('[data-review="name"]').textContent = nameInput.value.trim();
         find('[data-review="email"]').textContent = emailInput.value.trim();
       }

@@ -12,7 +12,9 @@ Hlavná stránka po šiestej kapitole pokračuje od záverečného úsmevu k pre
 
 Údaje upravte v [src/clinic/content.js](src/clinic/content.js). Pred ostrým spustením doplňte schválený profil, portrét s alternatívnym popisom, názov, mesto a fotografiu priestorov. Potrebné sú aj potvrdené služby a ceny, pokyny k prvej návšteve, informácie o prijímaní pacientov a poisťovniach, adresa, kontakty a ordinačné hodiny. Lokálne fotografie patria napríklad do `public/clinic-media/`, v konfigurácii sa uvádzajú ako `./clinic-media/portret.webp`. Prázdne kontakty nevytvoria tlačidlo ani odkaz na mapu.
 
-Objednávanie je štvorkroková ukážka v pamäti prehliadača. [demo-provider.js](src/clinic/demo-provider.js) poskytuje ilustračné návštevy a termíny, ktoré možno upraviť v `clinicContent.booking.visitTypes` a `days`. [booking.js](src/clinic/booking.js) rieši výber, validáciu a rekapituláciu. Po dokončení zahodí kontaktné údaje. Reálne termíny si vyžiadajú výber systému, overené prepojenie s kalendárom a samostatný adaptér pre dostupnosť aj potvrdenie rezervácie. Samotná zmena príznaku `booking.mode` prijímanie rezervácií nezapne.
+Monogram SF, podpis s menom v tmavej a svetlej verzii a favicon sú v [public/brand/](public/brand/). SVG obsahujú vektorové krivky a fungujú aj mimo webu.
+
+Objednávanie je štvorkroková ukážka v pamäti prehliadača. [demo-provider.js](src/clinic/demo-provider.js) poskytuje ilustračné návštevy a časy pre jednotlivé dátumy. V `clinicContent.booking` možno doplniť `visitTypes` a rozpis `days`, napríklad `[{ weekday: 3, times: ['10:00'] }]` pre ukážkovú stredu. Kalendár začína v aktuálnom mesiaci podľa Bratislavy. Po dokončení [formulár](src/clinic/booking.js) zahodí kontaktné údaje. Reálne termíny si vyžiadajú výber systému, overené prepojenie s kalendárom a samostatný adaptér pre dostupnosť aj potvrdenie rezervácie. Samotná zmena príznaku `booking.mode` prijímanie rezervácií nezapne.
 
 ## Spustenie
 

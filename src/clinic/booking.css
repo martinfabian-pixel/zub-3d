@@ -160,9 +160,82 @@
   color: #fff;
   border: 1px solid transparent;
 }
+.booking-calendar {
+  max-inline-size: 25rem;
+  font-variant-numeric: tabular-nums;
+}
+.booking-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-end: .65rem;
+  border-bottom: 1px solid var(--clinic-line, #c5d6d6);
+}
+.booking-month strong { font-size: 1.1rem; text-transform: capitalize; }
+.booking-month button {
+  display: grid;
+  place-content: center;
+  padding: 0;
+  width: 44px;
+  min-height: 44px;
+  font-size: 1.5rem;
+  line-height: 1;
+  background: transparent;
+  color: var(--clinic-accent, #185966);
+  border: 1px solid #9ab0b3;
+}
+.booking-month button:disabled { opacity: .4; cursor: default; }
+.booking-calendar table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.booking-calendar th {
+  padding: .65rem 0 .25rem;
+  text-align: center;
+  color: #4a6369;
+  font-weight: 500;
+  font-size: .85rem;
+  text-transform: capitalize;
+}
+.booking-calendar td { padding: 1px; }
+.booking-calendar [data-date] {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: .3rem 0;
+  border-radius: .65rem;
+  border: 1px solid var(--clinic-line, #c5d6d6);
+  color: var(--clinic-ink, #193b44);
+  background: rgb(255 255 255 / 62%);
+  font-weight: 600;
+}
+.booking-calendar [data-date]:not([aria-disabled])::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  bottom: .28rem;
+  inset-inline-start: calc(50% - 2px);
+}
+.booking-calendar [data-date][aria-disabled] {
+  background: transparent;
+  border-color: transparent;
+  color: #586e76;
+  font-weight: 400;
+  cursor: default;
+}
+.booking-calendar [aria-pressed=true] {
+  color: #fff;
+  background: var(--clinic-accent, #185966);
+  border-color: var(--clinic-accent, #185966);
+}
+.booking-calendar [data-date]:focus-visible { z-index: 1; outline-offset: -2px; }
+.booking-calendar [aria-pressed=true]:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 @media (hover: hover) {
   .booking-next:hover { background: #10434e; }
   .booking-back:hover, .booking-choice:hover span { background: var(--scene-bg); }
+  .booking-calendar [data-date]:not([aria-disabled]):hover,
+  .booking-month button:not(:disabled):hover { border-color: var(--clinic-accent, #185966); }
 }
 @media (max-width: 360px) {
   .booking-review > div { grid-template-columns: 1fr; gap: .1rem; }
@@ -170,4 +243,6 @@
 @media (forced-colors: active) {
   .booking-choice input:checked + span { outline: 2px solid Highlight; }
   .booking-progress [aria-current] { border-color: Highlight; }
+  .booking-calendar [aria-pressed=true] { border: 2px solid Highlight; }
+  .booking-calendar [data-date][aria-disabled] { color: GrayText; }
 }

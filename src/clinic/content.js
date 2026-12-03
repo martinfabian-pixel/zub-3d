@@ -6,20 +6,22 @@ export const clinicContent = {
   practiceName: '',
   city: '',
   profile: {
-    introduction: 'Vitajte na stránke mojej zubnej ambulancie.',
-    text: 'V príbehu o zuboch si môžete sami otočiť model a nazrieť pod povrch skloviny. Na tomto mieste nájdete informácie o ambulancii a o tom, ako sa pripraviť na návštevu.',
+    introduction: 'Som rada, že ste tu.',
+    text: 'Postupne vám tu predstavím svoju zubnú ambulanciu. Nájdete tu aj praktické informácie pred prvou návštevou.',
     photo: null, // { src: './clinic-media/portret.webp', alt: '…' }
   },
   practice: {
-    text: 'Pripravujeme predstavenie ambulancie. Postupne tu pribudnú fotografie priestorov a informácie o tom, kde nás nájdete.',
+    text: 'Fotografie ambulancie aj informácie o tom, kde ma nájdete, pripravujem.',
     photo: null,
   },
   services: [], // [{ name, description }]
+  servicesNote: 'Prehľad starostlivosti pripravujeme.',
   firstVisit: {
     text: 'Praktické informácie o prvej návšteve pripravujeme.',
     instructions: [],
   },
   prices: [], // [{ name, price }]
+  pricesNote: 'Cenník pripravujeme.',
   questions: [
     { question: 'Môžem sa už objednať cez web?', answer: 'Zatiaľ si môžete vyskúšať ukážku objednávania. Po jej dokončení vám termín nevznikne.' },
     { question: 'Kde nájdem ordinačné hodiny?', answer: 'Po ich potvrdení ich zverejníme v časti Kontakt.' },
@@ -27,6 +29,8 @@ export const clinicContent = {
   acceptingPatients: '',
   insurers: [],
   contact: { address: '', phone: '', email: '', mapUrl: '' },
+  contactNote: 'Adresu a kontakty zverejníme po ich potvrdení.',
   hours: [], // [{ days, time }]
+  hoursNote: 'Ordinačné hodiny pripravujeme.',
   booking: { mode: 'demo', provider: null },
 };
