@@ -19,21 +19,32 @@ function installTrace() {
   const { arch, renderer, rig } = window.__dentalExperience;
   const item = arch.teeth.get(36), point=rig.camera.position.clone();
   const centres = new Map([item.mesh,item.crown].map(mesh => [mesh,mesh.geometry.boundingBox.getCenter(point.clone())]));
+  const roots = new Map([...arch.teeth].map(([fdi,tooth]) => [tooth.mesh, {
+    fdi, centre:tooth.mesh.geometry.boundingBox.getCenter(point.clone()),
+  }]));
   const trace={ frames:[], inputs:[], phase:'setup' };
   window.motionTrace = trace;
-  let pose;
+  let pose, visible;
   const drawMesh=renderer.renderBufferDirect, render=renderer.render;
   renderer.renderBufferDirect=function(camera,scene,geometry,mat,mesh,group) {
     if(centres.has(mesh)) {
       point.copy(centres.get(mesh)).applyMatrix4(mesh.matrixWorld).project(camera);
       pose=[(point.x+1)*innerWidth/2,(1-point.y)*innerHeight/2];
     }
+    if (visible && roots.has(mesh)) {
+      const {fdi, centre} = roots.get(mesh);
+      point.copy(centre).applyMatrix4(mesh.matrixWorld).project(camera);
+      if (Math.abs(point.x)<1 && Math.abs(point.y)<1) {
+        visible[fdi] = [(point.x+1)*innerWidth/2, (1-point.y)*innerHeight/2];
+      }
+    }
     return drawMesh.call(this,camera,scene,geometry,mat,mesh,group);
   };
   renderer.render=function(...args) {
     pose=undefined;
+    visible = trace.phase.startsWith('reading-') ? {} : undefined;
     const time=performance.now(), result=render.apply(this,args);
-    trace.frames.push({time,cpu:performance.now()-time,y:scrollY,pose,
+    trace.frames.push({time,cpu:performance.now()-time,y:scrollY,pose,visible,
       phase:trace.phase, release:document.querySelector('#dental-journey').clinicFlight.release,
       calls:renderer.info.render.calls, triangles:renderer.info.render.triangles,
       buffer:renderer.domElement.width, ratio:renderer.getPixelRatio() });
@@ -139,6 +150,26 @@ try {
     await pause(140);
   }
   await pause(800);
+
+  // Test the reading area itself, well after the crown-to-root handoff. A
+  // single compositor-generated gesture supplies real continuous scrolling.
+  await phase('setup');
+  const practice = await page.locator('#ambulancia').evaluate(el =>
+    Math.round(scrollY + el.getBoundingClientRect().top - innerHeight*.38));
+  const readingTravel = 470;
+  await setTop(practice);
+  await pause(650);
+  for (const [label, direction] of [['reading-forward',1], ['reading-reverse',-1]]) {
+    await phase(label);
+    await cdp.send('Input.synthesizeScrollGesture', {
+      x:178, y:435, yDistance:-readingTravel*direction, speed:190,
+      gestureSourceType:'mouse', preventFling:true,
+    });
+    await pause(550);
+  }
+  await phase('reading-idle');
+  await pause(350);
+
   const trace=await page.evaluate(()=>window.motionTrace);
   const by=name=>trace.frames.filter(f=>f.phase===name);
   const metrics=Object.fromEntries(['forward','reverse','steps','rewind','idle'].map(k=>[k,summary(by(k))]));
@@ -163,6 +194,25 @@ try {
   const restored=by('rewind').at(-1)?.pose;
   assert.ok(original && restored && Math.hypot(restored[0]-original[0],restored[1]-original[1])<1,
     'At the same scroll position, the tooth should return to within one CSS pixel of its starting pose');
+  for (const key of ['reading-forward','reading-reverse']) {
+    const samples = by(key);
+    const scroll = trace.inputs.filter(i => i.name === 'scroll' && i.phase === key);
+    const pageDistance = Math.abs(scroll.at(-1).y - scroll[0].y);
+    assert.ok(pageDistance > readingTravel*.92, 'The native gesture must carry the practice text through the viewport');
+    let path = 0;
+    for (let i=1; i<samples.length; i++) {
+      const a=samples[i-1], b=samples[i];
+      const moves = Object.entries(b.visible).filter(([id]) => a.visible[id]).map(([id,[x,y]]) =>
+        Math.hypot(x-a.visible[id][0], y-a.visible[id][1])).sort((x,y) => x-y);
+      assert.ok(moves.length >= 3 && b.release === 1, 'Multiple actual teeth must remain visible behind the practice');
+      path += moves[Math.floor(moves.length/2)];
+    }
+    const relativeMotion = path/pageDistance;
+    assert.ok(relativeMotion>.08 && relativeMotion<.67,
+      `Visible background teeth should travel more slowly than the readable text in ${key}: ${relativeMotion}`);
+    metrics[key] = {frames:samples.length, pageDistance, relativeMotion};
+  }
+  assert.equal(by('reading-idle').length,0,'The field must settle after reading scroll comes to rest');
   const smileAfter=await settleSmile();
   assert.deepEqual(smileAfter,smileBefore,'After returning to the smile restore its actual backing buffer and pixel ratio');
   if(dpr>=2) assert.ok(metrics.forward.bufferWidthP50<smileBefore.width && metrics.reverse.bufferWidthP50<smileBefore.width,

@@ -334,6 +334,6 @@ export function createArch({ manifest, hero, config, renderer, profile, clay=fal
     for(const proxy of proxies) {proxy.geometry.dispose();proxy.material.dispose();}
     rootedAtlas=null;mirrored.clear(); teeth.clear();
   }
-  return { object,teeth,landmarks,attachNeighbors,attachAtlas,attachCrowns,setState,setProgress,setFinalView,mapAnchor,updateView,report,dispose,
+  return { object,teeth,landmarks,compact:profile.compact,attachNeighbors,attachAtlas,attachCrowns,setState,setProgress,setFinalView,mapAnchor,updateView,report,dispose,
     ownsSource(source){return sourceObjects.has(source?.object);},get finalView(){return finalView;},get closureCm(){return closureCm;},get crownMix(){return crownMix;},get assetsReady(){return assetsReady;},get visibleCount(){return visibleCount;} };
 }

@@ -33,7 +33,8 @@ export async function recordMolarTransition(page, output, ffmpeg) {
 
 // Preserve the actual browser compositor timestamps so that a slow WebGL
 // frame remains visible in the recording.
-export async function recordBrowserInteraction(page, output, ffmpeg, interact, { minFrames = 121 } = {}) {
+export async function recordBrowserInteraction(page, output, ffmpeg, interact, { minFrames = 121, fps = 30 } = {}) {
+  assert.ok(fps === 30 || fps === 60, 'Record at 30 or 60 frames per second');
   const { width, height } = page.viewportSize();
   const cdp = await page.context().newCDPSession(page);
   const first = await page.screenshot({ type: 'jpeg', quality: 94, scale: 'css' });
@@ -70,7 +71,7 @@ export async function recordBrowserInteraction(page, output, ffmpeg, interact, {
     files.push('take.ffconcat');
     await promisify(execFile)(ffmpeg, [
       '-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'take.ffconcat',
-      '-vf', 'fps=30,format=yuv420p', '-c:v', 'libx264', '-preset', 'fast', '-crf', '17',
+      '-vf', `fps=${fps},format=yuv420p`, '-c:v', 'libx264', '-preset', 'fast', '-crf', '17',
       '-movflags', '+faststart', '-an', resolve(output),
     ], { cwd: dir, windowsHide: true });
     console.log(frames.length + ' real compositor frames in ' + (end - frames[0].time).toFixed(2) + ' s.');

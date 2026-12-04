@@ -1,4 +1,5 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from 'three';
+import { prepareFlightGeometry } from './flight-geometry.js';
 
 const { smoothstep, smootherstep, lerp } = MathUtils;
 const tau = Math.PI * 2;
@@ -40,8 +41,12 @@ function slotFor(item) {
 /** Repose the actual registered crown/root pairs for one render pass. Both
  * surfaces travel on the same transform while their original shader uncovers
  * the roots. No mesh, texture, camera or light is duplicated for the clinic. */
-export function createClinicTeeth(arch) {
+export function createClinicTeeth(arch,signal) {
   const teeth = Array.from(arch.teeth.values(), slotFor);
+  if (typeof arch.compact === 'boolean') {
+    // A missing optional index file leaves the full story meshes usable.
+    prepareFlightGeometry(teeth,arch.compact,signal).catch(() => {});
+  }
   const backing = arch.object.getObjectByName('Discreet enamel-coloured smile contact backing');
   const smileCenter = arch.landmarks.smile().getCenter(new Vector3());
   const cameraToArch = new Matrix4(), matrix = new Matrix4();
@@ -90,6 +95,8 @@ export function createClinicTeeth(arch) {
     for (const tooth of teeth) {
       const { item, side, depth } = tooth;
       const { crown, mesh, smilePose } = item;
+      tooth.previousGeometry = mesh.geometry;
+      if (release >= .94 && tooth.flightGeometry) mesh.geometry = tooth.flightGeometry;
       tooth.crownMatrix.copy(crown.matrix); tooth.rootMatrix.copy(mesh.matrix);
       tooth.mix = item.smileMix.value; tooth.opacity = mesh.material.opacity;
       tooth.crownVisible = crown.visible; tooth.rootVisible = mesh.visible;
@@ -173,6 +180,7 @@ export function createClinicTeeth(arch) {
       if (backing) { backing.material.opacity = previousBacking; backing.visible = backingVisible; }
       for (const tooth of teeth) {
         const { item } = tooth, { crown, mesh } = item;
+        mesh.geometry = tooth.previousGeometry;
         item.smileMix.value = tooth.mix;
         mesh.material.opacity = tooth.opacity;
         crown.visible = tooth.crownVisible; mesh.visible = tooth.rootVisible;
