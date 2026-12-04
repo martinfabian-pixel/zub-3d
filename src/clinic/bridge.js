@@ -24,7 +24,9 @@ export function initClinicBridge() {
   const listeners = new AbortController();
   const { signal } = listeners;
   const changedControls = new Set();
-  let frame = 0, lastPhase, lastVisible;
+  const opacityValues = new Map();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let frame = 0, lastPhase, lastVisible, geometry;
   const flight = marker.clinicFlight = { release: 0, approach: 0, progress: 0 };
   const hashTarget = () => document.getElementById(location.hash.slice(1));
   const restored = ['reload', 'back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type);
@@ -35,31 +37,36 @@ export function initClinicBridge() {
     history.scrollRestoration = 'auto';
   }
 
-  function update() {
-    frame = 0;
-    const height = stage.offsetHeight;
-    const trackRect = track.getBoundingClientRect();
+  function applyOpacity(property, value) {
+    if (opacityValues.get(property) === value) return;
+    opacityValues.set(property, value);
+    stage.style.setProperty(property, value.toFixed(4));
+  }
+  function update(resized = false) {
+    const y = window.scrollY;
+    const { height, trackStart, trackLength, stageEnd, clinicStart } = geometry;
     // Fragment targets round to device pixels. Leave the fully seated smile
     // interactive when its nominal end falls between two CSS pixels.
-    const amount = trackRect.height > 2 ? clamp((height - trackRect.top - 1) / (trackRect.height - 2)) : 0;
+    const amount = trackLength > 2 ? clamp((y + height - trackStart - 1) / (trackLength - 2)) : 0;
     const failed = shell.hasAttribute('data-unavailable');
-    const stageVisible = stage.getBoundingClientRect().bottom > 1;
-    const clinicRect = clinic.getBoundingClientRect();
-    const clinicVisible = clinicRect.top < window.innerHeight - 1;
-    if (failed) shell.toggleAttribute('data-reading-clinic', clinicVisible);
+    // The pinned stage is bounded by the bottom of the story grid.
+    const stageVisible = y < stageEnd - 1;
+    const clinicVisible = clinicStart - y < geometry.viewportHeight - 1;
+    if (failed && shell.hasAttribute('data-reading-clinic') !== clinicVisible)
+      shell.toggleAttribute('data-reading-clinic', clinicVisible);
     const phase = failed ? !stageVisible : amount > 0;
     // Both halves of the flight meet exactly when the clinic reaches the top
     // of the viewport. The six chapters keep their original scroll distance.
     const release = failed ? 0 : amount;
     // Measure travel in stable story viewports. Expanding a question or
     // changing booking steps must not reposition teeth at rest.
-    const distance = -clinicRect.top / Math.max(1, 2 * height);
+    const distance = (y - clinicStart) / Math.max(1, 2 * height);
     const progress = clamp(distance);
     const flightChanged = flight.release !== release || flight.progress !== progress ||
       (release > 0 && flight.approach !== distance);
-    if (release !== flight.release) {
-      stage.style.setProperty('--story-chrome-opacity', String(1 - ease(clamp(release / .18))));
-      stage.style.setProperty('--still-smile-opacity', String(1 - ease(clamp((release - .06) / .56))));
+    if (release !== flight.release || resized) {
+      applyOpacity('--story-chrome-opacity', 1 - ease(clamp(release / .18)));
+      if (reducedMotion.matches) applyOpacity('--still-smile-opacity', 1 - ease(clamp((release - .06) / .56)));
     }
     flight.release = release;
     flight.approach = distance;
@@ -88,7 +95,7 @@ export function initClinicBridge() {
       lastPhase = phase; lastVisible = stageVisible;
       marker.dispatchEvent(new CustomEvent('clinic-boundary'));
     }
-    if (flightChanged || (!failed && (phase || !stageVisible))) {
+    if (!failed && (phase || !stageVisible) && (flightChanged || resized)) {
       marker.dispatchEvent(new Event('clinic-backdrop-scroll'));
     }
     // Let native scrolling and the browser's Back/Forward cache restore
@@ -97,8 +104,19 @@ export function initClinicBridge() {
       marker.removeAttribute('data-clinic-entry');
     }
   }
-  function schedule() {
-    if (!frame) frame = requestAnimationFrame(update);
+  function measure() {
+    frame = 0;
+    const y = window.scrollY;
+    const trackRect = track.getBoundingClientRect();
+    geometry = {
+      height: stage.offsetHeight, trackStart: y + trackRect.top, trackLength: trackRect.height,
+      stageEnd: y + shell.getBoundingClientRect().bottom, clinicStart: y + clinic.getBoundingClientRect().top,
+      viewportHeight: window.innerHeight,
+    };
+    update(true);
+  }
+  function scheduleMeasure() {
+    if (!frame) frame = requestAnimationFrame(measure);
   }
   function showFallback(event) {
     if (!event?.detail?.recoverable) {
@@ -107,7 +125,7 @@ export function initClinicBridge() {
       shell.dataset.unavailable = clinic.getBoundingClientRect().top < window.innerHeight ? 'preserve' : 'compact';
     }
     fallback.hidden = false;
-    update();
+    measure();
   }
   marker.addEventListener('clinic-fallback', showFallback, { signal });
   const slow = document.createElement('a');
@@ -146,18 +164,22 @@ export function initClinicBridge() {
   }, { signal });
   window.addEventListener('hashchange', () => {
     if (clinic.contains(hashTarget())) allowClinicEntry();
-    schedule();
+    scheduleMeasure();
   }, { signal });
-  window.addEventListener('scroll', schedule, { passive: true, signal });
-  window.addEventListener('resize', schedule, { signal });
-  window.addEventListener('pageshow', schedule, { signal });
-  const observer = new ResizeObserver(schedule);
-  observer.observe(stage); observer.observe(track); observer.observe(clinic);
+  // Sample the native scroll before this frame's renderer runs. Sending the
+  // sample through another rAF delays the teeth behind the scrolling document.
+  window.addEventListener('scroll', () => update(), { passive: true, signal });
+  window.addEventListener('resize', scheduleMeasure, { signal });
+  window.visualViewport?.addEventListener('resize', scheduleMeasure, { signal });
+  reducedMotion.addEventListener('change', scheduleMeasure, { signal });
+  window.addEventListener('pageshow', scheduleMeasure, { signal });
+  const observer = new ResizeObserver(scheduleMeasure);
+  observer.observe(shell); observer.observe(stage); observer.observe(track); observer.observe(clinic);
   function dispose() {
     listeners.abort(); observer.disconnect(); loading.disconnect();
     clearTimeout(slowTimer); cancelAnimationFrame(frame);
   }
-  update();
+  measure();
   if (import.meta.hot) import.meta.hot.dispose(dispose);
   return { showFallback, dispose };
 }

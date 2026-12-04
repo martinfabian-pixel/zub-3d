@@ -24,8 +24,11 @@ function flightFor(fdi) {
 }
 
 function slotFor(item) {
+  const flight = flightFor(item.entry.fdi);
+  const restRoll = (flight.upper ? Math.PI : 0) + flight.roll;
+  const rest = new Quaternion().setFromEuler(new Euler(.50,flight.yaw,restRoll,'ZXY'));
   return {
-    item, fdi:item.entry.fdi, ...flightFor(item.entry.fdi),
+    item, fdi:item.entry.fdi, ...flight, restRoll, rest, inverseRest: rest.clone().invert(),
     crownCenter: item.crown.geometry.boundingBox.getCenter(new Vector3()),
     rootCenter: item.mesh.geometry.boundingBox.getCenter(new Vector3()),
     rootHeight: item.mesh.geometry.boundingBox.getSize(new Vector3()).y,
@@ -76,8 +79,13 @@ export function createClinicTeeth(arch) {
       .applyMatrix4(camera.matrixWorldInverse).z;
     const lens = camera.projectionMatrix.elements;
     const narrow = width < 700;
+    const drift = approach < 0 ? .43 * Math.tanh(approach/.43) : approach;
     const previousBacking = backing?.material.opacity;
-    if (backing) backing.material.opacity *= 1 - smoothstep(release,0,.18);
+    const backingVisible = backing?.visible;
+    if (backing) {
+      backing.material.opacity *= 1 - smoothstep(release,0,.18);
+      backing.visible = backingVisible && backing.material.opacity > .001;
+    }
     moving = false;
     for (const tooth of teeth) {
       const { item, side, depth } = tooth;
@@ -93,7 +101,6 @@ export function createClinicTeeth(arch) {
       const roots = smoothstep(release,.018 + tooth.delay * .28,.22 + tooth.delay * .45);
       // Use unwrapped trajectories during the breakup. They meet the scrolling
       // field with the same first derivative; the only wrap is well offscreen.
-      const drift = approach < 0 ? .43 * Math.tanh(approach/.43) : approach;
       const flight = tooth.phase + drift * tooth.speed;
       const travel = approach < 0 ? flight : flight % 1;
       const angle = tau * travel, swing = Math.sin(t * Math.PI);
@@ -118,11 +125,15 @@ export function createClinicTeeth(arch) {
       offset.set(side * .10 * swing * z/lens[0], (tooth.upper ? 1 : -1) * .17 * swing * z/lens[5],
         depth * .065 * swing * z).applyQuaternion(cameraRotation);
       position.addScaledVector(offset,worldScale);
-      endRotation.setFromEuler(angles.set(.50 + .33 * Math.cos(angle + tooth.yaw) - tooth.focus * .18,
-        tooth.yaw + Math.sin(angle) * .79 + side * tooth.focus * .48,
-        (tooth.upper ? Math.PI : 0) + tooth.roll + .26 * Math.cos(angle + tooth.yaw)));
-      endRotation.premultiply(cameraRotation);
+      // Keep the seat-to-flight turn on one arc. Slerping directly to a moving
+      // endpoint can reverse the shortest arc when that endpoint passes 180°.
+      endRotation.copy(cameraRotation).multiply(tooth.rest);
       rotation.copy(smilePose.rotation).slerp(endRotation,t);
+      const tilt = Math.cos(angle + tooth.yaw);
+      endRotation.setFromEuler(angles.set(.50 + t * (.33 * tilt - tooth.focus * .18),
+        tooth.yaw + t * (Math.sin(angle) * .79 + side * tooth.focus * .48),
+        tooth.restRoll + t * .26 * tilt)).premultiply(tooth.inverseRest);
+      rotation.multiply(endRotation);
       scale.setScalar(localScale).lerp(smilePose.scale,1-t);
       projected.copy(position).applyMatrix4(arch.object.matrixWorld).project(camera);
       tooth.screen.set((projected.x+1)*width*.5,(1-projected.y)*height*.5);
@@ -140,11 +151,26 @@ export function createClinicTeeth(arch) {
       crown.castShadow = crown.visible && release < .46;
       mesh.castShadow = false;
     }
+    // Let the seated contact shadow dissolve as the arches open. Once apart
+    // the teeth cast no contact shadows, so no additional depth pass is needed.
+    const shadow = scene.children.find(light => light.isDirectionalLight && light.castShadow)?.shadow;
+    const shadowMap = renderer.shadowMap;
+    const reuseShadow = shadowMap?.enabled && shadow && (shadow.map || release >= .13);
+    const shadowAuto = shadowMap?.autoUpdate, shadowNeeds = shadowMap?.needsUpdate;
+    const shadowStrength = shadow?.intensity;
+    if (reuseShadow) {
+      shadowMap.autoUpdate = shadowMap.needsUpdate = false;
+      shadow.intensity *= 1 - smoothstep(release,0,.13);
+    }
     try {
       renderer.info.reset();
       renderer.render(scene,camera);
     } finally {
-      if (backing) backing.material.opacity = previousBacking;
+      if (reuseShadow) {
+        shadowMap.autoUpdate = shadowAuto; shadowMap.needsUpdate = shadowNeeds;
+        shadow.intensity = shadowStrength;
+      }
+      if (backing) { backing.material.opacity = previousBacking; backing.visible = backingVisible; }
       for (const tooth of teeth) {
         const { item } = tooth, { crown, mesh } = item;
         item.smileMix.value = tooth.mix;

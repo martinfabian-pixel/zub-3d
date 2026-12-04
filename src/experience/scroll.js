@@ -44,12 +44,16 @@ export function createScrollDriver({ section, onProgress, stage, reduceMotionQue
     }
     return p;
   }
+  // The clinic bridge publishes its boundary synchronously. Until the reader
+  // crosses back, the six authored chapters stay at their last sample.
+  const pastFinalHold = () => lastProgress === 1 && lastMotion === motion.matches &&
+    (clinicShell?.hasAttribute('data-handoff') || clinicShell?.hasAttribute('data-offscreen'));
   function schedule() {
-    if (disposed || doc.hidden || frame) return;
+    if (disposed || doc.hidden || frame || pastFinalHold()) return;
     frame = win.requestAnimationFrame(() => { frame = 0; notify(false); });
   }
   function resized(){
-    if(disposed)return;
+    if(disposed || pastFinalHold())return;
     const {base,travel}=getJourneyScrollMetrics(section, stage);
     // Outside the chapters, native scroll belongs to the handoff/document.
     // A rotating phone or the form keyboard must keep its reading position.

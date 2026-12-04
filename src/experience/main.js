@@ -628,7 +628,7 @@ export function createExperience(configuration=experienceConfig) {
     if(!startupHandoff.active)adaptive?.beginInteraction();
     settleTimer=setTimeout(()=>{
       scrolling=false;saveStoryPosition();
-      if(!interaction){adaptive?.endInteraction();lastFrame=0;}
+      if(!interaction&&!backdrop?.active){adaptive?.endInteraction();lastFrame=0;}
     },120);
     requestRender();
     return rig.pose;
@@ -803,7 +803,7 @@ export function createExperience(configuration=experienceConfig) {
     const flight=section.clinicFlight;
     const inClinic=flight?.release>0&&crownsReady&&backdropAvailable();
     if(inClinic&&backdrop.active&&dentalState.sceneProgress>=STORY_TIMING.finalHold[0]){
-      if(backdrop.draw(renderer,scene,rig.camera,arch,flight,now))requestRender();
+      if(backdrop.draw(renderer,scene,rig.camera,arch,flight,now,adaptive))requestRender();
       lastFrame=0;progressFrame=0;
       return;
     }
@@ -961,7 +961,7 @@ export function createExperience(configuration=experienceConfig) {
     if(lastFrame&&(interaction||changing||scrolling||fullArchFocus.moving))adaptive.recordFrame(now-lastFrame);
     lastFrame=now;
     if(inClinic){
-      if(backdrop.draw(renderer,scene,rig.camera,arch,flight,now))requestRender();
+      if(backdrop.draw(renderer,scene,rig.camera,arch,flight,now,adaptive))requestRender();
     }else if(!drawScene())return;
     if(atlasReturned&&fullAnatomyWeight===0)finishAtlasFocus();
     // The first numbered frame is the seated smile, or a restored chapter.
@@ -972,7 +972,7 @@ export function createExperience(configuration=experienceConfig) {
     }
     if(changing||interaction||finalViewTransition||following||navigationMotion||fullArchFocus.moving||anatomyState.moving||brushingMoving){adaptive.beginInteraction();requestRender();}
     else {
-      if(!scrolling)adaptive.endInteraction();
+      if(!scrolling&&!inClinic)adaptive.endInteraction();
       if(heroAnatomyState.moving||fullAnatomyMoving||windowMoving||brushingFraming!==brushingFrameTarget)requestRender();
       else if(!scrolling){lastFrame=0;progressFrame=0;}
     }
@@ -1067,7 +1067,8 @@ export function createExperience(configuration=experienceConfig) {
     }
     if(offscreen()){
       if(frame)cancelAnimationFrame(frame);
-      frame=0;lastFrame=0;progressFrame=0;adaptive?.endInteraction();
+      frame=0;lastFrame=0;progressFrame=0;
+      if(!backdrop?.active)adaptive?.endInteraction();
       if(focusOrigin){focusLeavesStory=true;finishAtlasFocus();}
       renderProgress=storyProgress;
       requestRender();
